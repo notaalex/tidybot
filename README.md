@@ -35,7 +35,7 @@ Headless Linux: prefix commands with `MUJOCO_GL=osmesa` (needs `libosmesa6`). In
 
 - Each person owns their files (see PROJECT_BRIEF.md §9). Short branches, merge to `main` every 30–60 min; `main` must always run.
 - Agents: read `STATUS.md` first, update it at the end of every session.
-- Never commit `.env`.
+- Never commit `.env`. 
 
 ## License
 
