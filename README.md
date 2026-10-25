@@ -8,20 +8,27 @@ Gemma 4 is the robot's brain: it perceives the photo, builds the scene, plans, a
 
 ## Setup
 
+Conda env on the same base as the Triton Droids onboarding env (`mujoco_cpu`): conda-forge, Python 3.11, MuJoCo 3.3.4.
+
 ```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+conda env create -f environment.yml && conda activate tidybot
 cp .env.example .env   # add GEMINI_API_KEY and GEMMA_MODEL
 python scripts/test_vision.py   # should print PASS and write images to outputs/
 ```
 
+After `requirements.txt` gains packages: `conda env update -f environment.yml`.
+After it drops packages, recreate the env: `conda env remove -n tidybot`, then `conda env create -f environment.yml`.
+
 Headless Linux: prefix commands with `MUJOCO_GL=osmesa` (needs `libosmesa6`). Interactive viewer on a laptop: `python -m mujoco.viewer --mjcf assets/desk.xml`.
+Triton Droids onboarding scene (Panda arm, wood table, bin, cube): `python -m mujoco.viewer --mjcf "$PWD/assets/droids/DropCubeInBinEnv.xml"`.
+It needs the absolute path; a relative one breaks its texture paths.
 
 ## Layout
 
 | Path | What |
 |---|---|
 | `assets/desk.xml` | Static scene: table, lights, cameras, floating gripper |
+| `assets/droids/` | Triton Droids onboarding scene, copied as-is: `DropCubeInBinEnv.xml` + Panda, table, bin assets |
 | `tidybot/scene.py` | Builds a MuJoCo model from an object list (random or from a photo) |
 | `tidybot/sim.py` | Rendering, scripted pick/place, ground truth (no AI) |
 | `tidybot/vision.py` | Pixel ↔ 3D conversion |
