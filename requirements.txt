@@ -1,0 +1,7 @@
+mujoco>=3.2
+numpy
+pillow
+opencv-python
+gradio
+google-genai
+python-dotenv

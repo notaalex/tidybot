@@ -1,0 +1,68 @@
+<!--
+  Static part of the TidyBot scene: floor, table, lights, cameras, floating gripper.
+  Objects, cup, and bin are added in code by tidybot/scene.py (milestone M1).
+  Units: meters. z is up. Table top surface is at z = 0.40.
+-->
+<mujoco model="tidybot_desk">
+  <option timestep="0.002" gravity="0 0 -9.81"/>
+
+  <visual>
+    <global offwidth="1280" offheight="960"/>
+    <quality shadowsize="2048"/>
+    <!-- No specular from the headlight: avoids glare in the straight-down overhead view. -->
+    <headlight ambient="0.35 0.35 0.35" diffuse="0.45 0.45 0.45" specular="0 0 0"/>
+  </visual>
+
+  <asset>
+    <texture name="sky" type="skybox" builtin="gradient" rgb1="0.85 0.88 0.92" rgb2="0.55 0.6 0.68" width="256" height="256"/>
+    <texture name="floor_tex" type="2d" builtin="checker" rgb1="0.82 0.82 0.80" rgb2="0.72 0.72 0.70" width="512" height="512"/>
+    <material name="floor_mat" texture="floor_tex" texrepeat="6 6"/>
+    <material name="table_mat" rgba="0.72 0.56 0.40 1" specular="0.05" shininess="0.1"/>
+    <material name="gripper_mat" rgba="0.25 0.27 0.30 1"/>
+  </asset>
+
+  <default>
+    <!-- Gripper geoms are visual only: they never collide (grasping is a kinematic "attach"). -->
+    <default class="visual">
+      <geom contype="0" conaffinity="0" material="gripper_mat"/>
+    </default>
+  </default>
+
+  <worldbody>
+    <light directional="true" pos="0 0 3" dir="0 0 -1" diffuse="0.5 0.5 0.5" specular="0.05 0.05 0.05"/>
+    <light pos="0.6 -0.8 1.8" dir="-0.3 0.4 -1" diffuse="0.35 0.35 0.35" specular="0.05 0.05 0.05"/>
+
+    <geom name="floor" type="plane" size="3 3 0.1" material="floor_mat"/>
+
+    <!-- Table: top surface at z = 0.40, spans x in [-0.6, 0.6], y in [-0.4, 0.4] -->
+    <body name="table" pos="0 0 0">
+      <geom name="tabletop" type="box" pos="0 0 0.38" size="0.6 0.4 0.02" material="table_mat"/>
+      <geom type="cylinder" fromto=" 0.55  0.35 0  0.55  0.35 0.36" size="0.025" material="table_mat"/>
+      <geom type="cylinder" fromto="-0.55  0.35 0 -0.55  0.35 0.36" size="0.025" material="table_mat"/>
+      <geom type="cylinder" fromto=" 0.55 -0.35 0  0.55 -0.35 0.36" size="0.025" material="table_mat"/>
+      <geom type="cylinder" fromto="-0.55 -0.35 0 -0.55 -0.35 0.36" size="0.025" material="table_mat"/>
+    </body>
+
+    <!-- Overhead camera: looks straight down. Image right = +x, image up = +y. -->
+    <camera name="overhead" pos="0 0 1.6" fovy="45"/>
+    <!-- Angled view for demo videos. -->
+    <camera name="front" pos="0 -1.2 1.1" xyaxes="1 0 0 0 0.5 0.866" fovy="45"/>
+
+    <!--
+      Floating gripper. A mocap body is moved by setting data.mocap_pos / data.mocap_quat;
+      physics never pushes it. Body origin = fingertip point.
+      Parked at y = 0.75, outside the overhead camera's view.
+      Open/close by changing model.body_pos of finger_l / finger_r (x offset).
+    -->
+    <body name="gripper" mocap="true" pos="0 0.75 0.8">
+      <geom class="visual" name="palm" type="box" pos="0 0 0.075" size="0.05 0.015 0.012"/>
+      <geom class="visual" name="rod" type="cylinder" fromto="0 0 0.087 0 0 0.6" size="0.012"/>
+      <body name="finger_l" pos="-0.035 0 0.035">
+        <geom class="visual" type="box" size="0.006 0.012 0.035"/>
+      </body>
+      <body name="finger_r" pos="0.035 0 0.035">
+        <geom class="visual" type="box" size="0.006 0.012 0.035"/>
+      </body>
+    </body>
+  </worldbody>
+</mujoco>
