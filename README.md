@@ -1,5 +1,4 @@
 # TidyBot-Gemma
-
 **Real desk photo → digital twin in MuJoCo → an open-weight embodied reasoner (Gemma 4) tidies it from a natural-language request.**
 
 Gemma 4 is the robot's brain: it perceives the photo, builds the scene, plans, and checks its own work (success detection). Plain Python does the geometry and motion. The design mirrors Google DeepMind's Gemini Robotics-ER, a reasoning model that calls lower-level controllers, using an open model instead.
