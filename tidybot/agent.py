@@ -9,7 +9,7 @@ import time
 import numpy as np
 from PIL import Image
 
-from . import scene, vision
+from . import placement, scene, vision
 
 OVERHEAD = "overhead"
 W, H = 640, 480
@@ -164,6 +164,41 @@ def _ensure_parked(sim):
         sim._hold(0.3)
 
 
+def place_words(step):
+    """Where a step puts its object, in words: "cup", or "next to the Fritos bag" for a table placement."""
+    if step.get("place") == "table":
+        return step.get("destination_text") or placement.describe(step.get("target"), step.get("allow_stack"))
+    return str(step.get("place"))
+
+
+def _gt(sim, step):
+    """The step object's ground-truth dict (sim.gt_objects() entry), or None."""
+    if not hasattr(sim, "gt_objects"):
+        return None
+    b = sim.resolve(step.get("body_name") or step.get("pick")) if hasattr(sim, "resolve") else None
+    return next((o for o in sim.gt_objects() if o["body_name"] == b), None)
+
+
+def resolve_table(sim, step, mover_before=None):
+    """Run-time spot for a table step with live positions -> placement.resolve result (xy, z_on, note)."""
+    target = dict(step.get("target") or {})
+    mover = dict(mover_before or _gt(sim, step) or {})
+    objects_now = sim.gt_objects() if hasattr(sim, "gt_objects") else []
+    if not mover:
+        mover = {"id": step.get("object_id")}
+    return placement.resolve(target, objects_now, mover, allow_stack=bool(step.get("allow_stack")),
+                             containers=getattr(sim, "containers", None))
+
+
+def table_ok(sim, step):
+    """Ground truth for a table step -> (ok, reason) from the live geometry."""
+    me = _gt(sim, step)
+    if me is None:
+        return False, "the object is missing"
+    return placement.check_geometry(step.get("target"), sim.gt_objects(), me["id"],
+                                    allow_stack=bool(step.get("allow_stack")))
+
+
 def _names_by_decision(spec, decision):
     return [o["name"] for o in spec.get("objects", []) if o.get("decision") == decision]
 
@@ -188,9 +223,11 @@ def run_episode(sim, brain, spec, on_event=lambda e: None, max_retries=2):
     for step in sorted(spec.get("steps", []), key=lambda s: s.get("order", 0)):
         name, place = step["pick"], step["place"]
         handling = step.get("handling") or {}
+        table = place == "table"
         base = {"type": "step", "order": step.get("order"), "object_id": step.get("object_id"),
-                "text": f"Moving {name} -> {place}"}
+                "text": f"Moving {name} -> {place_words(step)}"}
         rec = {"order": step.get("order"), "object_id": step.get("object_id"), "pick": name, "place": place,
+               "where": place_words(step),
                "decision": step.get("decision"), "status": "failed", "attempts": []}
         n_attempts = 1 + max(0, int(max_retries))
         prev = None  # the failed previous attempt's chosen object and check reason
@@ -222,10 +259,18 @@ def run_episode(sim, brain, spec, on_event=lambda e: None, max_retries=2):
                     depth = sim.render_depth(OVERHEAD, W, H)
                     xyz = vision.pixel_to_world(pt[0], pt[1], depth, sim.model, sim.data, OVERHEAD, W, H)
                     att["xyz"] = [round(float(v), 4) for v in xyz]
+                    mover_before = _gt(sim, step) if table else None
                     att["held"] = bool(sim.pick(xyz, handling))
-                    sim.place(place, handling)
+                    check_step = step
+                    if table:  # resolve the spot now, with live positions (the plan-time xy_hint may be stale)
+                        spot = resolve_table(sim, step, mover_before)
+                        att["target_xy"], att["target_note"] = spot["xy"], spot["note"]
+                        sim.place_at(spot["xy"], handling, spot["z_on"], yaw_delta=spot.get("yaw_delta") or 0.0)
+                        check_step = {**step, "resolved": spot, "destination_text": place_words(step)}
+                    else:
+                        sim.place(place, handling)
                     after = sim.render(OVERHEAD, W, H)
-                    res = brain.check(before, after, step)
+                    res = brain.check(before, after, check_step)
                     att["success"] = bool(res.get("success"))
                     att["reason"] = str(res.get("reason") or "")
             except Exception as e:  # noqa: BLE001 - brain / sim errors fail this step, not the run
@@ -236,7 +281,9 @@ def run_episode(sim, brain, spec, on_event=lambda e: None, max_retries=2):
                 except Exception:  # noqa: BLE001
                     pass
             att["t"] = round(time.monotonic() - ta, 2)
-            if hasattr(sim, "gt_in_container"):
+            if table and hasattr(sim, "gt_objects"):
+                att["gt_placed"], att["gt_reason"] = table_ok(sim, step)
+            elif hasattr(sim, "gt_in_container"):
                 att["gt_in_container"] = bool(sim.gt_in_container(step.get("body_name") or name, place))
             att["sim_log"] = list(getattr(sim, "log", [])[log0:])
             rec["attempts"].append(att)

@@ -114,6 +114,28 @@
             <button type="button" class="btn btn-ghost btn-wide" id="btn-sample">Use sample desk</button>
           </div>
           <p class="hint" id="analyze-hint">Analyze needs a photo and an instruction. The sample desk is a real hackathon table with a saved Gemma 4 analysis.</p>
+          <div class="presets" role="group" aria-labelledby="presets-label" aria-describedby="presets-hint">
+            <p class="presets-label" id="presets-label">Or start from a preset</p>
+            <div class="preset-grid">
+              <button type="button" class="btn btn-secondary" data-preset="clean">Clean up</button>
+              <button type="button" class="btn btn-secondary" data-preset="category">Arrange by category</button>
+              <div class="preset-side">
+                <button type="button" class="btn btn-secondary" data-preset="side">Move to one side</button>
+                <label class="sr-only" for="preset-side">Side or corner for Move to one side</label>
+                <select id="preset-side" class="select">
+                  <option value="left">Left</option>
+                  <option value="right">Right</option>
+                  <option value="back">Back</option>
+                  <option value="front">Front</option>
+                  <option value="back_left">Back left corner</option>
+                  <option value="back_right">Back right corner</option>
+                  <option value="front_left">Front left corner</option>
+                  <option value="front_right">Front right corner</option>
+                </select>
+              </div>
+            </div>
+            <p class="hint" id="presets-hint">A preset fills in the instruction and analyzes right away: your photo, or the sample desk if you have none. You can also say "clean up", "arrange by category", or "move everything to the left".</p>
+          </div>
           <div class="status-line" id="analyze-status" hidden>
             <span class="spinner" aria-hidden="true"></span>
             <span id="analyze-status-text">Gemma 4 is looking at your desk...</span>
@@ -134,6 +156,7 @@
     <!-- Step 2 -->
     <section class="step" id="step-2" aria-labelledby="h-step-2" hidden>
       <h1 class="step-title" id="h-step-2" tabindex="-1">Check what the robot found</h1>
+      <p class="banner" id="review-notice" role="status" hidden></p>
       <p class="step-lead" id="review-summary"></p>
       <div class="grid-2">
         <div class="sticky-col">

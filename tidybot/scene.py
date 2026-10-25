@@ -64,7 +64,10 @@ MIN_SCALE = 0.5         # crowding never shrinks primitives below half size
 MAX_GRASP_W = 0.065     # the Panda hand opens 8 cm; keep pickable objects narrower than this across the grasp
 MAX_PICK_L = 0.16       # and short enough to fit the bin
 GAP = 0.015             # nudged objects end up at least this far apart (room for the fingers)
+SPREAD_GAPS = ()  # first try to spread the twin this far apart (room to set things down beside)
 TABLE_MARGIN = 0.03
+EDGE_MARGIN_M = 0.10    # placed objects stay at least this far from every table edge (fall risk)
+PLACE_GAP_M = 0.018     # gap between a placed object and the object it is placed next to
 
 DEFAULT_OBJECTS = [  # the eval set; positions filled in by random_objects()
     {"name": "blue pen", "category": "pen", "shape": "pen", "rgba": [0.1, 0.3, 0.9, 1]},
@@ -116,20 +119,51 @@ def containers_from_spec(spec):
     given = spec.get("containers") or {}
     for name, default in CONTAINERS.items():
         c = given.get(name) or {}
+        if c.get("source") == "default":  # a default placed by an older frame: today's default spot
+            c = {}
         out[name] = {"xy": tuple(float(v) for v in (c.get("xy") or default["xy"])),
                      "inner_half": float(c.get("inner_half") or default["inner_half"]),
                      "wall_h": float(c.get("wall_h") or default["wall_h"])}
     return out
 
 
+def _spec_ws(spec):
+    """The WORKSPACE the spec's xy were mapped onto (frame.workspace), else today's."""
+    ws = (spec.get("frame") or {}).get("workspace") or {}
+    try:
+        return {"x": tuple(float(v) for v in ws["x"]), "y": tuple(float(v) for v in ws["y"])}
+    except (KeyError, TypeError, ValueError):
+        return {"x": tuple(WORKSPACE["x"]), "y": tuple(WORKSPACE["y"])}
+
+
+def remap_xy(xy, src_ws):
+    """A point mapped onto an older workspace rectangle -> the same desk point on today's WORKSPACE."""
+    out = []
+    for a, v in zip("xy", xy[:2]):
+        (s0, s1), (d0, d1) = src_ws[a], WORKSPACE[a]
+        out.append(d0 + (float(v) - s0) * (d1 - d0) / ((s1 - s0) or 1.0))
+    return out
+
+
+def _size_in_ws_m(spec):
+    """True for specs from before round 2, whose size_m was the photo footprint in workspace meters (their
+    frame.scale was sim meters per real meter, < 1). Newer specs give size_m in real meters."""
+    sc = (spec.get("frame") or {}).get("scale") or {}
+    try:
+        return float(sc.get("x")) < 1.0
+    except (TypeError, ValueError):
+        return False
+
+
 def _desk_scale(spec):
-    """(kx, ky): workspace meters -> real meters, from frame.desk_size_m; None when unknown."""
+    """(kx, ky): the spec's workspace meters -> real meters, from frame.desk_size_m; None when unknown."""
     frame = spec.get("frame") or {}
     desk = frame.get("desk_size_m")
     if not desk or len(desk) != 2 or not all(desk):
         return None
-    ws_w = WORKSPACE["x"][1] - WORKSPACE["x"][0]
-    ws_d = WORKSPACE["y"][1] - WORKSPACE["y"][0]
+    ws = _spec_ws(spec)
+    ws_w = ws["x"][1] - ws["x"][0]
+    ws_d = ws["y"][1] - ws["y"][0]
     return float(desk[0]) / ws_w, float(desk[1]) / ws_d
 
 
@@ -147,7 +181,8 @@ def plan_layout(spec):
       {"objects": [plan...], "scale": s, "containers": {...}, "warnings": [...]}
     """
     containers = containers_from_spec(spec)
-    k = _desk_scale(spec)
+    k = _desk_scale(spec) if _size_in_ws_m(spec) else None
+    src_ws = _spec_ws(spec)
     movable = {s.get("body_name") or f"obj_{s.get('object_id')}" for s in spec.get("steps", [])}
     warnings = []
     base = []
@@ -159,11 +194,14 @@ def plan_layout(spec):
         yaw = float(o.get("yaw") or 0.0)
         p = {"id": o.get("id"), "body_name": body, "name": o.get("name", body), "shape": shape,
              "rgba": list(o.get("rgba") or [0.6, 0.6, 0.6, 1]), "yaw": yaw,
-             "xy0": [float(o["xy"][0]), float(o["xy"][1])], "movable": body in movable,
+             "xy0": remap_xy(o["xy"], src_ws), "movable": body in movable,
              "sim_hints": dict(o.get("sim_hints") or {}), "attributes": dict(o.get("attributes") or {})}
         p["rgba"] = [float(c) for c in (p["rgba"] + [1])[:4]]
         p["rgba"][3] = 1.0
         st = SHAPES[shape]
+        name_l = str(o.get("name", "")).lower()
+        # flat wrappers and bags are thin boxes (they lie flat, and a box carries the photo texture)
+        kind = "box" if shape == "paper" and any(w in name_l for w in BAG_WORDS) else st["type"]
         if shape == "cup_liquid":
             r_in, h_in = CUP_DESIGNS["bottle" if _is_bottle(o) else "cup"]
             r_out = r_in + CUP_WALL_T
@@ -197,7 +235,7 @@ def plan_layout(spec):
                 dims[0] = dims[1] = min(dims[0], dims[1])
             if shape == "paper":
                 dims[2] = min(dims[2], 0.6 * min(dims[0], dims[1]))
-            p.update(kind=st["type"], dims=dims, fixed_size=False)
+            p.update(kind=kind, dims=dims, fixed_size=False)
         base.append(p)
 
     # Crowding: the largest scale in [MIN_SCALE, 1] at which nudging separates everything.
@@ -207,8 +245,15 @@ def plan_layout(spec):
     s0 = math.sqrt(max(0.05, 0.40 * ws_area - fixed_area) / area)
     scale = min(1.0, max(MIN_SCALE, s0))
     while True:
-        plans = [_scaled(p, scale) for p in base]
-        ok = _nudge(plans, containers)
+        plans = None
+        for g in SPREAD_GAPS:  # a spread-out twin leaves room beside every object for table placements
+            trial = [_scaled(p, scale) for p in base]
+            if _nudge(trial, containers, iters=600, gap=g):
+                plans, ok = trial, True
+                break
+        if plans is None:
+            plans = [_scaled(p, scale) for p in base]
+            ok = _nudge(plans, containers)
         if ok or scale <= MIN_SCALE + 1e-9:
             break
         scale = max(MIN_SCALE, scale - 0.05)
@@ -292,7 +337,7 @@ def _aabb_half(p):
     return hx * c + hy * s, hx * s + hy * c
 
 
-def _nudge(plans, containers, iters=400):
+def _nudge(plans, containers, iters=400, gap=GAP):
     """Push overlapping footprints apart (smaller objects move more), out of containers, and back
     inside the table (pickable objects: inside WORKSPACE). -> True when nothing overlaps."""
     keep_out = []
@@ -304,7 +349,7 @@ def _nudge(plans, containers, iters=400):
         obbs = [_obb(p) for p in plans]
         for i in range(len(plans)):
             for j in range(i + 1, len(plans)):
-                mtv = _overlap(obbs[i], obbs[j], GAP)
+                mtv = _overlap(obbs[i], obbs[j], gap)
                 if mtv is None:
                     continue
                 ai = plans[i]["dims"][0] * plans[i]["dims"][1]
@@ -367,6 +412,15 @@ def build_model(spec):
     import mujoco
 
     layout = plan_layout(spec)
+    tex = {"objects": {}, "mat": None, "warnings": []}
+    try:  # photo textures are cosmetic: any failure leaves plain colors
+        from . import textures
+
+        tex = textures.build_textures(spec, layout)
+    except Exception as e:  # noqa: BLE001
+        tex["warnings"].append(f"textures: {type(e).__name__}: {e}, plain colors")
+    layout["warnings"] += tex["warnings"]
+    layout["textured"] = sorted(tex["objects"])
     ms = mujoco.MjSpec.from_file(str(SCENE_XML))
     for b in ARM_BODIES:  # the position actuators then track without gravity sag
         ms.body(b).gravcomp = 1
@@ -378,7 +432,12 @@ def build_model(spec):
     for name, c in layout["containers"].items():
         _add_container(ms, wb, name, c)
 
+    if tex["mat"]:
+        _add_desk_mat(ms, wb, tex["mat"])
     for p in layout["objects"]:
+        if p["body_name"] in tex["objects"]:
+            p["material"] = _add_texture(ms, f"obj_{p['body_name']}", tex["objects"][p["body_name"]])
+            p["side_rgba"] = tex.get("rgba", {}).get(p["body_name"])
         _add_object(ms, wb, p)
     layout["movable"] = [p["body_name"] for p in layout["objects"] if p["movable"]]
     for body in layout["movable"]:
@@ -411,6 +470,34 @@ def _geom(body, mj, gtype, size, rgba, pos=(0, 0, 0), quat=(1, 0, 0, 0), mass=No
     if name:
         g.name = name
     return g
+
+
+def _add_texture(ms, name, png):
+    """2D texture + material from a PNG -> material name (MuJoCo maps a 2D texture onto each face of a box)."""
+    import mujoco
+
+    t = ms.add_texture()
+    t.name = f"tex_{name}"
+    t.type = mujoco.mjtTexture.mjTEXTURE_2D
+    t.file = str(png)
+    m = ms.add_material()
+    m.name = f"mat_{name}"
+    m.textures[int(mujoco.mjtTextureRole.mjTEXROLE_RGB)] = t.name
+    m.specular = 0.1
+    m.shininess = 0.1
+    return m.name
+
+
+def _add_desk_mat(ms, wb, mat):
+    """Visual-only sheet over WORKSPACE showing the photo's desk with the objects painted out."""
+    import mujoco
+
+    (x0, x1), (y0, y1) = mat["x"], mat["y"]
+    g = _geom(wb, mujoco, mujoco.mjtGeom.mjGEOM_BOX, [(x1 - x0) / 2, (y1 - y0) / 2, 0.0005], [1, 1, 1, 1],
+              pos=[(x0 + x1) / 2, (y0 + y1) / 2, TABLE_Z + 0.0005], name="desk_mat")
+    g.contype = g.conaffinity = 0
+    g.group = 2  # rendered, but ignored by the sim's surface ray casts (groups 0, 1, 4)
+    g.material = _add_texture(ms, "desk_mat", mat["texture"])
 
 
 def _add_container(ms, wb, name, c):
@@ -450,7 +537,14 @@ def _add_object(ms, wb, p):
     rgba = p["rgba"]
     if kind == "box":
         mass = min(1.5, max(0.02, 400 * L * W * H))
-        _geom(body, mujoco, G.mjGEOM_BOX, [L / 2, W / 2, H / 2], rgba, mass=mass, friction=(1.0, 0.005, 0.0001))
+        _geom(body, mujoco, G.mjGEOM_BOX, [L / 2, W / 2, H / 2], p.get("side_rgba") or rgba, mass=mass,
+              friction=(1.0, 0.005, 0.0001))
+        if p.get("material"):  # the photo crop on a thin visual-only decal on the top face
+            d = _geom(body, mujoco, G.mjGEOM_BOX, [L / 2, W / 2, 0.0004], [1, 1, 1, 1], pos=[0, 0, H / 2 + 0.0004],
+                      mass=1e-5, name=f"{p['body_name']}_decal")
+            d.contype = d.conaffinity = 0
+            d.group = 2
+            d.material = p["material"]
     elif kind == "ellipsoid":
         _geom(body, mujoco, G.mjGEOM_ELLIPSOID, [L / 2, W / 2, H / 2], rgba, mass=0.02, condim=6,
               friction=(1.0, 0.02, 0.002))

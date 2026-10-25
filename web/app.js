@@ -23,6 +23,28 @@ const ICONS = {
   leave: '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M6.5 10h7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
   container: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h14l-1.5 11h-11z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M2 6h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
 };
+// Step 1 presets (contract 9.6). The text is what Gemma gets; presets never stack.
+const SIDE_WORDS = {
+  left: "the left side", right: "the right side", back: "the back", front: "the front",
+  back_left: "the back left corner", back_right: "the back right corner", front_left: "the front left corner", front_right: "the front right corner",
+};
+function presetText(kind, side = "left") {
+  if (kind === "clean") return "Clean up my desk: trash in the bin, drinks on the tray, everything else lined up neatly where it is. Leave the laptop.";
+  if (kind === "category") return "Arrange my desk by category: group objects of the same kind together, each group in its own area of the desk. Leave the laptop.";
+  return `Move everything to ${SIDE_WORDS[side] || SIDE_WORDS.left} of the desk. Leave the laptop.`;
+}
+// Spoken words -> {kind, side} when they name a preset, else null (free-form instruction).
+function parsePreset(text) {
+  const t = ` ${String(text || "").toLowerCase().replace(/[^a-z ]+/g, " ").replace(/\s+/g, " ").trim()} `;
+  if (/^ (please )?(clean ?up|tidy up)( my desk| the desk)?( please)? $/.test(t)) return { kind: "clean" };
+  if (/ (arrange|sort|group)( my desk| everything| it)? by (category|kind|type) /.test(t)) return { kind: "category" };
+  const side = / (move|put|push) (everything|it all|all|all of it)( to| on| into)? /.test(t) || / one side /.test(t);
+  if (!side) return null;
+  const v = / (back|top|far|rear) /.test(t) ? "back" : / (front|bottom|near) /.test(t) ? "front" : "";
+  const h = / left /.test(t) ? "left" : / right /.test(t) ? "right" : "";
+  return { kind: "side", side: v && h ? `${v}_${h}` : v || h || "left" };
+}
+
 const COLORS = {
   low: "#0b62a4", medium: "#e69f00", high: "#c24e00", never: "#5b2a86", leave: "#6b7680", container: "#00695c",
 };
@@ -35,6 +57,7 @@ const state = {
   lastForm: null,       // FormData of the last analyze request, for Retry
   analysis: null,       // /api/analyze response
   choices: {},          // {object_id: decision}
+  stacks: {},           // {object_id: true} for confirmed stacks (on_top_of); unconfirmed ones go next to the ref
   activeId: null,
   plan: null,           // /api/plan response
   approved: null,       // /api/approve response
@@ -192,8 +215,22 @@ async function onStepVoice(step) {
   const run = voice.run;
   if (step === 1) {
     voice.status("Speaking");
-    await voice.speak("Step 1. Take or choose a photo of your desk, then type or say your instruction, and press Analyze desk.");
-    if (run === voice.run) voice.status(null);
+    await voice.speak("Step 1. Take or choose a photo of your desk. Then say a preset: clean up, arrange by category, or move everything to a side or corner. Or say your own instruction.");
+    if (run !== voice.run) return;
+    if (!voice.canListen) { voice.status(null); return; }
+    voice.status("Listening for a preset or your instruction...", true);
+    const heard = (await voice.listenOnce()).split(" | ")[0];
+    if (run !== voice.run) return;
+    if (!heard) { voice.status("No instruction heard. Type it, press Speak, or pick a preset."); return; }
+    voice.status(`Heard: "${heard}"`);
+    const preset = parsePreset(heard);
+    if (preset) { runPreset(preset.kind, preset.side); return; }
+    $("#instruction").value = heard;
+    updateAnalyzeButton();
+    invalidateAfter(1);
+    await voice.ask(`I heard: ${heard}. Say analyze to start.`, [
+      { words: ["analyze", "analyse", "start", "go", "yes"], label: "analyze", act: () => (state.photo ? analyzeUpload() : analyzeSample()) },
+    ], run);
   } else if (step === 2 && state.analysis) {
     const highs = sortedObjects().filter((o) => o.target && o.risk.level === "high");
     voice.status("Speaking");
@@ -204,6 +241,15 @@ async function onStepVoice(step) {
       await voice.ask(`${cap(o.name)} is high risk: ${tags}. It is skipped for now. Continue moving it? Say skip, or carefully.`, [
         { words: ["skip", "no", "leave it"], label: "skip", act: () => setChoice(o.id, "skip", true) },
         { words: ["careful", "move it", "yes", "continue"], label: "carefully", act: () => setChoice(o.id, "careful", true) },
+      ], run);
+    }
+    for (const o of sortedObjects().filter((x) => x.target && x.stack)) {
+      if (run !== voice.run) return;
+      const d = decisionOf(o);
+      if (d !== "normal" && d !== "careful") continue;
+      await voice.ask(`The instruction asks to stack the ${o.name} on the ${o.destination.ref_name}. Stack it? Say stack, or next to.`, [
+        { words: ["stack", "on top"], label: "stack", act: () => setStack(o.id, true, true) },
+        { words: ["next to", "next", "beside", "no"], label: "next to", act: () => setStack(o.id, false, true) },
       ], run);
     }
     if (run !== voice.run) return;
@@ -377,9 +423,11 @@ function toggleDictation() {
   rec.lang = "en-US";
   rec.interimResults = true;
   rec.continuous = false;
+  let spoken = "";
   rec.onresult = (e) => {
     let text = "";
     for (const r of e.results) text += r[0].transcript;
+    spoken = text.trim();
     box.value = base + text.trim();
     updateAnalyzeButton();
     invalidateAfter(1);
@@ -393,6 +441,8 @@ function toggleDictation() {
     $("#btn-mic .mic-label").textContent = "Speak";
     $("#mic-hint").hidden = true;
     box.focus();
+    const preset = !base && parsePreset(spoken);  // "clean up", "move everything to the back left corner", ...
+    if (preset) runPreset(preset.kind, preset.side);
   };
   dictation = rec;
   $("#btn-mic").setAttribute("aria-pressed", "true");
@@ -416,7 +466,8 @@ function setAnalyzing(on, sample) {
   $("#btn-error-sample").disabled = on;
   $("#btn-retry").disabled = on;
   $("#scan").hidden = !on || !state.photo || sample;
-  for (const id of ["#input-file", "#input-camera", "#btn-webcam", "#instruction", "#btn-mic"]) $(id).disabled = on;
+  for (const id of ["#input-file", "#input-camera", "#btn-webcam", "#instruction", "#btn-mic", "#preset-side"]) $(id).disabled = on;
+  $$("[data-preset]").forEach((b) => { b.disabled = on; });
   $("#label-file").setAttribute("aria-disabled", String(on));
   $("#label-camera").setAttribute("aria-disabled", String(on));
   $("#analyze-status").hidden = !on;
@@ -424,7 +475,9 @@ function setAnalyzing(on, sample) {
   clearInterval(timerId);
   if (on) {
     const t0 = Date.now();
-    $("#analyze-status-text").textContent = sample ? "Loading the sample desk..." : "Gemma 4 is looking at your desk...";
+    const ownInstruction = sample && state.health && state.health.mode === "gemma" && $("#instruction").value.trim();
+    $("#analyze-status-text").textContent = sample && !ownInstruction ? "Loading the sample desk..."
+      : sample ? "Gemma 4 is looking at the sample desk with your instruction..." : "Gemma 4 is looking at your desk...";
     $("#analyze-timer").textContent = "0 s";
     timerId = setInterval(() => { $("#analyze-timer").textContent = `${Math.round((Date.now() - t0) / 1000)} s`; }, 1000);
     announce(sample ? "Loading the sample desk." : "Analyzing your desk. This usually takes 30 to 60 seconds.");
@@ -456,20 +509,35 @@ function analyzeUpload() {
   analyze(form);
 }
 function analyzeSample() {
+  // The user's typed or spoken instruction goes along: the server runs Gemma on the sample photo with it.
   const form = new FormData();
   form.append("sample", "true");
+  form.append("instruction", $("#instruction").value.trim());
   analyze(form, { sample: true });
+}
+
+// A preset fills the instruction box and analyzes right away: the user's photo, or the sample desk without one.
+function runPreset(kind, side) {
+  if (analyzing) return;
+  if (side) $("#preset-side").value = side;
+  $("#instruction").value = presetText(kind, side || $("#preset-side").value);
+  updateAnalyzeButton();
+  invalidateAfter(1);
+  announce(`Preset: ${$("#instruction").value}`);
+  if (state.photo) analyzeUpload(); else analyzeSample();
 }
 
 function onAnalysis(data) {
   state.analysis = data;
   state.choices = {};
+  state.stacks = {};
   state.plan = null;
   state.approved = null;
   state.activeId = null;
-  if (data.mode !== "gemma") {
-    $("#instruction").value = data.instruction;   // sample / mock: the fixture's instruction replaces the typed one
-  }
+  // Never replace what the user typed or said; an empty box shows the instruction that was analyzed.
+  if (!$("#instruction").value.trim()) $("#instruction").value = data.instruction;
+  $("#review-notice").textContent = data.notice || "";
+  $("#review-notice").hidden = !data.notice;
   renderReview();
   state.maxStep = 2;
   announce(`Analysis ready. ${data.summary}`);
@@ -502,7 +570,7 @@ function renderReview() {
   const a = state.analysis;
   $("#review-summary").textContent = a.summary;
   const how = a.mode === "gemma"
-    ? `Analyzed by ${a.model} in ${Math.round(a.timing_s)} s.`
+    ? `${a.sample_photo ? "Sample desk with your instruction, analyzed" : "Analyzed"} by ${a.model} in ${Math.round(a.timing_s)} s.`
     : a.mode === "sample"
       ? `Sample desk: a saved analysis by ${a.model}, so no API call was made.`
       : `Mock mode: the sample desk's saved analysis by ${a.model}.`;
@@ -548,7 +616,10 @@ function renderCard(o) {
     return card;
   }
   if (key === "leave") {
-    card.append(el("p", { class: "locked" }, "Not in your instruction, stays in place."));
+    const placedBy = state.analysis.objects.filter((x) => x.target && x.destination && x.destination.ref_id === o.id);
+    card.append(el("p", { class: "locked" }, placedBy.length
+      ? `Stays in place: the robot puts the ${placedBy.map((x) => x.name).join(" and the ")} ${placedBy[0].destination_text.replace(/ the .*$/, "")} it.`
+      : "Not in your instruction, stays in place."));
     return card;
   }
   if (key === "never") {
@@ -557,7 +628,7 @@ function renderCard(o) {
   }
 
   card.append(el("dl", { class: "facts" },
-    el("div", {}, el("dt", {}, "Destination: "), el("dd", {}, o.destination)),
+    el("div", {}, el("dt", {}, "Destination: "), el("dd", { class: "dest-text" }, destinationWords(o))),
     el("div", {}, el("dt", {}, "Handling: "), el("dd", { class: "handling-text" }, handlingText(o)))));
 
   const legend = key === "high" ? "Continue moving it?" : "How should the robot move it?";
@@ -571,7 +642,34 @@ function renderCard(o) {
   if (key === "high") {
     card.append(el("p", { class: "override", hidden: decisionOf(o) !== "careful" }, "Override: runs last, with careful handling"));
   }
+  if (o.stack) {
+    const ref = o.destination.ref_name;
+    card.append(el("fieldset", { class: "decision stack-q" }, el("legend", {}, `Stack it on the ${ref}?`),
+      el("div", { class: "seg" }, [["next", "Place next to it", false], ["stack", "Stack it", true]].map(([value, text, on]) => el("label", {},
+        el("input", { type: "radio", name: `stack-${o.id}`, value, checked: Boolean(state.stacks[o.id]) === on, onchange: () => setStack(o.id, on) }),
+        el("span", { class: "seg-face" }, text, on ? null : el("span", { class: "default-mark" }, "default")))))));
+  }
   return card;
+}
+
+// "the bin", "next to the Fritos bag", "on top of the black phone (stack, needs your OK)"
+function destinationWords(o) {
+  const t = o.destination_text || (o.destination ? `the ${o.destination}` : "");
+  if (!o.stack) return t;
+  return state.stacks[o.id] ? `${t} (stack, you confirmed)` : `${t} (stack, needs your OK; until then, next to it)`;
+}
+
+function setStack(id, on, fromVoice = false) {
+  const o = state.analysis.objects.find((x) => x.id === id);
+  if (!o || !o.stack) return;
+  if (on) state.stacks[id] = true; else delete state.stacks[id];
+  const card = $(`#obj-${id}`);
+  const radio = card && $(`input[name="stack-${id}"][value="${on ? "stack" : "next"}"]`, card);
+  if (radio) radio.checked = true;
+  const dd = card && $(".dest-text", card);
+  if (dd) dd.textContent = destinationWords(o);
+  if (fromVoice && card) { setActive(id); card.scrollIntoView({ block: "center", behavior: "smooth" }); }
+  invalidateAfter(2);
 }
 
 function handlingText(o) {
@@ -729,7 +827,7 @@ async function reviewPlan() {
   const btn = $("#btn-review-plan");
   btn.disabled = true;
   try {
-    state.plan = await postJSON("/api/plan", { session_id: state.analysis.session_id, choices: state.choices });
+    state.plan = await postJSON("/api/plan", { session_id: state.analysis.session_id, choices: state.choices, stacks: state.stacks });
   } catch (e) {
     btn.disabled = false;
     $("#review-error").textContent = e.message;
@@ -766,7 +864,7 @@ async function confirmPlan() {
   const btn = $("#btn-confirm");
   btn.disabled = true;
   try {
-    state.approved = await postJSON("/api/approve", { session_id: state.analysis.session_id, choices: state.choices });
+    state.approved = await postJSON("/api/approve", { session_id: state.analysis.session_id, choices: state.choices, stacks: state.stacks });
   } catch (e) {
     btn.disabled = false;
     $("#plan-error").textContent = e.message;
@@ -821,7 +919,7 @@ function renderRiskTable() {
       el("td", { "data-label": "Risk" }, key === "container" ? "-" : badge(o.risk.level, LEVEL_TEXT[o.risk.level])),
       el("td", { "data-label": "Why", class: "why" }, el("ul", {}, reasons.map((r) => el("li", {}, nb(r))))),
       el("td", { "data-label": "Decision" }, decision),
-      el("td", { "data-label": "Destination", class: e.destination ? null : "empty" }, e.destination || "-"));
+      el("td", { "data-label": "Destination", class: e.destination ? null : "empty" }, e.destination_text ? cap(e.destination_text) : "-"));
   });
   $("#risk-table tbody").replaceChildren(...rows);
 }
@@ -891,10 +989,15 @@ function renderTwin() {
     const st = moving[o.id];
     const fill = st ? COLORS[o.risk.level] : o.decision === "skip" ? "#8a949d" : "#b9c1c8";
     const rect = svg("rect", { x: cx - w / 2, y: cy - h / 2, width: w, height: h, rx: Math.min(w, h) * 0.18, fill, "fill-opacity": st ? 0.9 : 0.75, stroke: "#ffffff", "stroke-width": 1.5 * unit, transform: `rotate(${(-o.yaw * 180) / Math.PI} ${cx} ${cy})` });
-    rect.append(svg("title", {}, `${o.name}: ${st ? `step ${st.order}, to the ${st.place}` : o.decision === "skip" ? "skipped" : "stays"}`));
+    rect.append(svg("title", {}, `${o.name}: ${st ? `step ${st.order}, ${st.place === "table" ? "" : "to "}${st.destination_text}` : o.decision === "skip" ? "skipped" : "stays"}`));
     shapes.append(rect);
-    if (st && cCenter[st.place]) {
-      const [tx, ty] = cCenter[st.place];
+    const hint = st && st.place === "table" && st.target && st.target.xy_hint;
+    if (hint) {  // the plan-time spot on the table: a dashed outline of the object, with an arrow to it
+      const [hx, hy] = P(...hint);
+      shapes.append(svg("rect", { x: hx - w / 2, y: hy - h / 2, width: w, height: h, rx: Math.min(w, h) * 0.18, fill: COLORS[o.risk.level], "fill-opacity": 0.15, stroke: COLORS[o.risk.level], "stroke-width": 1.6 * unit, "stroke-dasharray": `${5 * unit} ${4 * unit}` }));
+    }
+    if (st && (cCenter[st.place] || hint)) {
+      const [tx, ty] = hint ? P(...hint) : cCenter[st.place];
       arrows.append(svg("line", { x1: cx, y1: cy, x2: tx, y2: ty, stroke: "#14212b", "stroke-opacity": 0.55, "stroke-width": 1.6 * unit, "stroke-dasharray": `${6 * unit} ${5 * unit}`, "marker-end": "url(#arrow-twin)" }));
     }
     if (st) {
@@ -951,6 +1054,7 @@ function startOver() {
   state.plan = null;
   state.approved = null;
   state.choices = {};
+  state.stacks = {};
   state.maxStep = 1;
   goTo(1);
 }
@@ -991,6 +1095,7 @@ function wire() {
   $("#btn-back-handoff").addEventListener("click", () => goTo(4));
   $("#btn-start-over-5").addEventListener("click", startOver);
   $("#btn-copy").addEventListener("click", copyHandoff);
+  $$("[data-preset]").forEach((b) => b.addEventListener("click", () => runPreset(b.dataset.preset, b.dataset.preset === "side" ? $("#preset-side").value : undefined)));
   $("#btn-twin-zoom").addEventListener("click", () => { state.twinZoom = !state.twinZoom; renderTwin(); });
   $$("#stepper button").forEach((b) => b.addEventListener("click", () => goTo(Number(b.dataset.step))));
   $("#review-list").addEventListener("mouseover", (e) => { const c = e.target.closest(".obj"); if (c && Number(c.dataset.id) !== state.activeId) setActive(Number(c.dataset.id)); });

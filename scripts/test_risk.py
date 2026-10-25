@@ -22,7 +22,8 @@ from PIL import Image  # noqa: E402
 
 from tidybot import risk  # noqa: E402
 from tidybot.review import (PlanError, build_analysis, build_plan, decision_options, desk_quad,  # noqa: E402
-                            sort_corners)
+                            plan_recap, sort_corners)
+from tidybot.scene import WORKSPACE  # noqa: E402
 
 FIXTURE_META = ("instruction", "model", "coord_format", "notes")
 FAILURES = []
@@ -170,8 +171,9 @@ def test_proximity():
 
     # End to end through build_analysis: desk_size_m sets the scale.
     a = build_analysis(synthetic_raw(desk_size_m=[0.9, 1.0]), (1000, 1000), "xy_pixels")
-    check(a["desk_size_m"] == [0.9, 1.0] and a["scale"] == {"x": 2.0, "y": 2.0},
-          f"desk_size_m 0.9 x 1.0 m on the 0.45 x 0.5 m workspace -> scale {a['scale']}")
+    ws_w, ws_d = WORKSPACE["x"][1] - WORKSPACE["x"][0], WORKSPACE["y"][1] - WORKSPACE["y"][0]
+    check(a["desk_size_m"] == [0.9, 1.0] and a["scale"] == {"x": round(0.9 / ws_w, 3), "y": round(1.0 / ws_d, 3)},
+          f"desk_size_m 0.9 x 1.0 m on the {ws_w:g} x {ws_d:g} m workspace -> scale {a['scale']}")
     a = build_analysis(synthetic_raw(desk_size_m=None), (1000, 1000), "xy_pixels")
     check(a["desk_size_m"] == [1.2, 0.6] and any("Desk size unknown" in w for w in a["warnings"]),
           "missing desk_size_m -> 1.2 x 0.6 m with a warning")
@@ -339,9 +341,92 @@ def test_corners():
     check(small[1] == "image_frame", "a quad under 20% of the photo -> image frame")
 
 
+def test_destinations():
+    print("relative destinations, stacking, and plan-time spots")
+    raw = synthetic_raw()
+    raw["objects"] = [
+        raw_obj(1, "Ruffles bag", "trash", destination={"relation": "next_to", "ref": 2}, point=[800, 600],
+                box=[750, 550, 850, 650], size_cm=[18, 12, 5]),
+        raw_obj(2, "Fritos bag", "trash", target=False, point=[300, 400], box=[250, 350, 350, 450]),
+        raw_obj(3, "phone", "electronic", destination={"relation": "on_top_of", "ref": "Fritos bag"}),
+        raw_obj(4, "pen", "pen", destination={"relation": "next_to", "ref": 4}),           # itself
+        raw_obj(5, "wrapper", "trash", destination={"relation": "next_to", "ref": 10}),    # ref goes to the bin
+        raw_obj(6, "can", "trash", destination={"relation": "under", "ref": 2}),           # unknown relation
+        raw_obj(7, "mug", "other", destination={"relation": "region", "region": "left"}),
+        raw_obj(8, "eraser", "other", destination={"relation": "next_to", "ref": 99}),     # unknown ref
+        raw_obj(9, "cable", "other", destination={"relation": "region", "region": "ceiling"}),
+        raw_obj(10, "cap", "trash", destination="bin"),
+        raw_obj(11, "receipt", "other", destination={"relation": "next_to", "ref": 1}),   # group: after the Ruffles
+        raw_obj(12, "stapler", "other", destination={"relation": "region", "region": "back_left"}),
+        raw_obj(13, "ruler", "other", destination={"relation": "next_to", "ref": 14}),    # a loop
+        raw_obj(14, "tape", "other", destination={"relation": "next_to", "ref": 13}),
+    ]
+    a = build_analysis(raw, (1000, 1000), "xy_pixels")
+    by = {o["name"]: o for o in a["objects"]}
+    w = a["warnings"]
+    check(by["Ruffles bag"]["destination"] == {"relation": "next_to", "ref_id": 2, "ref_name": "Fritos bag",
+                                               "region": None}, "next_to with a valid ref -> placement")
+    check(by["Ruffles bag"]["destination_text"] == "next to the Fritos bag", "destination in words")
+    check(by["Ruffles bag"]["size_cm"] == [18.0, 12.0, 5.0], "size_cm kept")
+    check(by["phone"]["stack"] is True and by["phone"]["destination"]["ref_id"] == 2, "on_top_of (ref by name) -> stack")
+    for name, fallback, why in (("pen", "cup", "itself"), ("wrapper", "bin", "goes to the bin"),
+                                ("can", "bin", "unknown relation"), ("eraser", "tray", "unknown reference"),
+                                ("cable", "tray", "unknown desk region")):
+        check(by[name]["destination"] == fallback and any(f"'{name}'" in x and why in x for x in w),
+              f"{name}: {why} -> {fallback} with a warning")
+    check(by["mug"]["destination"]["region"] == "left" and by["mug"]["destination_text"] == "the left side of the desk",
+          "region left")
+    check(by["stapler"]["destination_text"] == "the back left corner of the desk", "corner region back_left")
+    check(by["receipt"]["destination"]["ref_id"] == 1, "group: next_to another target placed on the table is kept")
+    check(any("loop" in x for x in w) and "tray" in (by["ruler"]["destination"], by["tape"]["destination"]),
+          "a reference loop -> container default")
+
+    choices = {str(by["phone"]["id"]): "careful"}
+    plan = build_plan(a["objects"], choices)
+    mv = {m["name"]: m for m in plan["move"]}
+    names = [m["name"] for m in plan["move"]]
+    check(names.index("Ruffles bag") < names.index("receipt"), "group member runs after its reference")
+    st = mv["stapler"]["target"]["xy_hint"]
+    check(st[0] < sum(WORKSPACE["x"]) / 2 and st[1] > sum(WORKSPACE["y"]) / 2, f"back_left hint {st} in that quarter")
+    rc, rb_ = mv["receipt"]["target"]["xy_hint"], mv["Ruffles bag"]["target"]["xy_hint"]
+    check(abs(rc[0] - rb_[0]) + abs(rc[1] - rb_[1]) < 0.2, f"receipt {rc} goes next to the Ruffles' new spot {rb_}")
+    raw2 = synthetic_raw()
+    raw2["objects"] = [
+        raw_obj(1, "phone", "electronic", destination={"relation": "region", "region": "back_left"}, flags=["electronic"]),
+        raw_obj(2, "bag", "trash", destination={"relation": "next_to", "ref": 1}),
+        raw_obj(3, "foil", "trash", destination={"relation": "next_to", "ref": 2}),
+    ]
+    p2 = build_plan(build_analysis(raw2, (1000, 1000), "xy_pixels")["objects"], {})
+    m2 = {m["name"]: m for m in p2["move"]}
+    check("phone" not in m2 and m2["bag"]["target"]["region"] == "back_left"
+          and m2["bag"]["destination_text"] == "the back left corner of the desk"
+          and m2["foil"]["target"]["ref_name"] == "bag", "skipped group head: the next member takes its region")
+    rb = mv["Ruffles bag"]
+    check(rb["place"] == "table" and rb["target"]["relation"] == "next_to" and rb["allow_stack"] is False,
+          "Ruffles: place table, next_to")
+    hx, hy = rb["target"]["xy_hint"]
+    fr = by["Fritos bag"]["footprint"]
+    (wx0, wx1), (wy0, wy1) = WORKSPACE["x"], WORKSPACE["y"]
+    check(wx0 < hx < wx1 and wy0 < hy < wy1, f"xy_hint {rb['target']['xy_hint']} inside the workspace")
+    check(hx > fr[1][0] and fr[0][1] <= hy <= fr[1][1], "xy_hint beside the Fritos bag, on the Ruffles' side")
+    ph = mv["phone"]
+    check(ph["target"]["relation"] == "next_to" and ph["allow_stack"] is False
+          and ph["destination_text"] == "next to the Fritos bag", "unconfirmed stack -> next_to, no allow_stack")
+    plan = build_plan(a["objects"], choices, {str(by["phone"]["id"]): True})
+    ph = {m["name"]: m for m in plan["move"]}["phone"]
+    check(ph["target"]["relation"] == "on_top_of" and ph["allow_stack"] is True
+          and ph["destination_text"] == "on top of the Fritos bag", "confirmed stack -> on_top_of, allow_stack")
+    check(any("stacked" in line for line in plan_recap(plan)["move"]), "recap says what is stacked")
+    try:
+        build_plan(a["objects"], {}, {str(by["mug"]["id"]): True})
+        check(False, "stack on a non-stack step raises")
+    except PlanError as e:
+        check("isn't a stacking step" in str(e), f"stack on a non-stack step raises: {e}")
+
+
 def main():
     for t in (test_sample, test_rules, test_proximity, test_validation, test_handling, test_decisions, test_plan,
-              test_corners):
+              test_destinations, test_corners):
         t()
     print("PASS" if not FAILURES else f"FAIL ({len(FAILURES)}): " + "; ".join(FAILURES))
     return 0 if not FAILURES else 1

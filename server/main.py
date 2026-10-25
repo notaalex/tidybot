@@ -43,6 +43,8 @@ MAX_SIDE_PX = 1280
 MAX_INSTRUCTION_CHARS = 500
 ANALYZE_TIMEOUT_S = 120.0
 MOCK_WARNING = "Mock mode: your photo was not analyzed; showing the sample desk"
+SAMPLE_NOTICE = ("Gemma isn't available ({why}), so this is the sample desk's saved analysis for its own instruction. "
+                 "Your instruction \"{instruction}\" was not used.")
 FILES = {"photo.jpg": "image/jpeg", "analysis.json": "application/json",
          "sim_spec.json": "application/json", "sim_handoff.md": "text/markdown; charset=utf-8",
          "run.gif": "image/gif", "report.json": "application/json"}
@@ -126,11 +128,13 @@ def lookup(session_id: str) -> Session:
         raise HTTPException(404, e.args[0]) from None
 
 
-def finish_analysis(*, sid, folder, mode, model, instruction, size, raw, fmt, warnings, t0) -> dict:
+def finish_analysis(*, sid, folder, mode, model, instruction, size, raw, fmt, warnings, t0, notice=None,
+                    sample_photo=False) -> dict:
     """Shared tail of every analyze: review the raw reply, store the session, write analysis.json."""
     analysis = build_analysis(raw, size, fmt)
     response = {
-        "session_id": sid, "mode": mode, "model": model, "instruction": instruction,
+        "session_id": sid, "mode": mode, "model": model, "instruction": instruction, "notice": notice,
+        "sample_photo": sample_photo,
         "image": {"url": file_url(sid, "photo.jpg"), "width": size[0], "height": size[1]},
         "desk_corners": analysis["desk_corners"], "mapping": analysis["mapping"],
         "desk_size_m": analysis["desk_size_m"], "scale": analysis["scale"], "summary": analysis["summary"],
@@ -144,7 +148,9 @@ def finish_analysis(*, sid, folder, mode, model, instruction, size, raw, fmt, wa
     return response
 
 
-def analyze_sample(mode: str, t0: float) -> dict:
+def analyze_sample(mode: str, t0: float, typed: str = "") -> dict:
+    """The saved analysis of the sample desk. `typed` = the user's instruction when it differs from the sample's:
+    it can't be used without Gemma, so the response carries a notice saying so."""
     fixture = json.loads(FIXTURE_ANALYSIS.read_text(encoding="utf-8"))
     sid = STORE.new_id()
     folder = STORE.folder(sid)
@@ -153,39 +159,19 @@ def analyze_sample(mode: str, t0: float) -> dict:
     with Image.open(FIXTURE_PHOTO) as im:
         size = im.size
     raw = {k: v for k, v in fixture.items() if k not in FIXTURE_META}
+    notice = SAMPLE_NOTICE.format(why=mock_reason() or "mock mode", instruction=typed) if typed else None
     return finish_analysis(sid=sid, folder=folder, mode=mode, model=fixture["model"],
                            instruction=fixture["instruction"], size=size, raw=raw, fmt=fixture["coord_format"],
-                           warnings=[MOCK_WARNING] if mode == "mock" else [], t0=t0)
+                           warnings=([MOCK_WARNING] if mode == "mock" else []) + ([notice] if notice else []), t0=t0,
+                           notice=notice, sample_photo=True)
 
 
-# ---------------------------------------------------------------- routes
-@app.get("/api/health")
-def health():
-    reason = mock_reason()
-    return {"mode": "mock" if reason else "gemma", "mock_reason": reason, "model": analysis_model(),
-            "fallback_model": os.environ.get("GEMMA_MODEL")}
+def sample_instruction() -> str:
+    return " ".join(json.loads(FIXTURE_ANALYSIS.read_text(encoding="utf-8"))["instruction"].split())
 
 
-@app.post("/api/analyze")
-def analyze(image: Optional[UploadFile] = File(None), instruction: str = Form(""), sample: bool = Form(False)):
-    # Plain `def`: FastAPI runs it in its threadpool, so a 10-60 s Gemma call doesn't block the server.
-    t0 = time.monotonic()
-    if sample:
-        return analyze_sample("sample", t0)
-    if mock_reason():
-        return analyze_sample("mock", t0)
-    instruction = " ".join(instruction.split())
-    if image is None:
-        raise HTTPException(400, "Add a photo of your desk first.")
-    if not instruction:
-        raise HTTPException(400, "Type or say what the robot should do first.")
-    if len(instruction) > MAX_INSTRUCTION_CHARS:
-        raise HTTPException(400, f"Keep the instruction under {MAX_INSTRUCTION_CHARS} characters.")
-    if image.content_type and not image.content_type.startswith("image/") \
-            and image.content_type != "application/octet-stream":
-        raise HTTPException(400, "That file isn't a photo. Use a JPEG or PNG.")
-    photo = load_upload(image.file.read(MAX_UPLOAD_BYTES + 1))
-
+def run_gemma(photo: Image.Image, instruction: str, t0: float, sample_photo: bool = False) -> dict:
+    """Real Gemma on `photo` with `instruction` -> the analyze response (502 with a readable detail on failure)."""
     sid = STORE.new_id()
     folder = STORE.folder(sid)
     photo.save(folder / "photo.jpg", quality=90)
@@ -202,18 +188,55 @@ def analyze(image: Optional[UploadFile] = File(None), instruction: str = Form(""
     write_json(folder / "gemma_raw.json", {**raw, "instruction": instruction, "model": result["model"],
                                            "coord_format": result["coord_format"], "raw_text": result["raw_text"]})
     return finish_analysis(sid=sid, folder=folder, mode="gemma", model=result["model"], instruction=instruction,
-                           size=photo.size, raw=raw, fmt=result["coord_format"], warnings=result["warnings"], t0=t0)
+                           size=photo.size, raw=raw, fmt=result["coord_format"], warnings=result["warnings"], t0=t0,
+                           sample_photo=sample_photo)
+
+
+# ---------------------------------------------------------------- routes
+@app.get("/api/health")
+def health():
+    reason = mock_reason()
+    return {"mode": "mock" if reason else "gemma", "mock_reason": reason, "model": analysis_model(),
+            "fallback_model": os.environ.get("GEMMA_MODEL")}
+
+
+@app.post("/api/analyze")
+def analyze(image: Optional[UploadFile] = File(None), instruction: str = Form(""), sample: bool = Form(False)):
+    # Plain `def`: FastAPI runs it in its threadpool, so a 10-60 s Gemma call doesn't block the server.
+    t0 = time.monotonic()
+    instruction = " ".join(instruction.split())
+    if len(instruction) > MAX_INSTRUCTION_CHARS:
+        raise HTTPException(400, f"Keep the instruction under {MAX_INSTRUCTION_CHARS} characters.")
+    if sample:
+        # The user's own instruction always wins: a different one means a real Gemma call on the sample photo.
+        typed = instruction if instruction and instruction.lower() != sample_instruction().lower() else ""
+        if typed and not mock_reason():
+            with Image.open(FIXTURE_PHOTO) as im:
+                photo = im.convert("RGB")
+            return run_gemma(photo, typed, t0, sample_photo=True)
+        return analyze_sample("sample", t0, typed)
+    if mock_reason():
+        return analyze_sample("mock", t0)
+    if image is None:
+        raise HTTPException(400, "Add a photo of your desk first.")
+    if not instruction:
+        raise HTTPException(400, "Type or say what the robot should do first.")
+    if image.content_type and not image.content_type.startswith("image/") \
+            and image.content_type != "application/octet-stream":
+        raise HTTPException(400, "That file isn't a photo. Use a JPEG or PNG.")
+    return run_gemma(load_upload(image.file.read(MAX_UPLOAD_BYTES + 1)), instruction, t0)
 
 
 class ChoicesBody(BaseModel):
     session_id: str
     choices: dict[str, str] = {}
+    stacks: dict[str, bool] = {}   # {object_id: true} confirms an on_top_of stack; unconfirmed stacks go next_to
 
 
 def plan_for(body: ChoicesBody):
     s = lookup(body.session_id)
     try:
-        plan = build_plan(s.analysis["objects"], body.choices)
+        plan = build_plan(s.analysis["objects"], body.choices, body.stacks)
     except PlanError as e:
         raise HTTPException(422, str(e)) from None
     return s, plan
@@ -239,7 +262,7 @@ def approve(body: ChoicesBody):
         handoff = render_handoff(spec)
         write_json(s.file("sim_spec.json"), spec)
         s.file("sim_handoff.md").write_text(handoff, encoding="utf-8")
-        s.approvals.append({"at": now, "choices": body.choices, "decisions": decisions})
+        s.approvals.append({"at": now, "choices": body.choices, "stacks": body.stacks, "decisions": decisions})
         write_json(s.file("choices.json"), s.approvals)
         s.plan, s.spec = plan, spec
     return {

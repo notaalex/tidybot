@@ -48,6 +48,9 @@ def test_page(client):
           and "app.js" in r.text, f"GET / -> {r.status_code}, the page")
     for path in ("/app.js", "/style.css"):
         check(client.get(path).status_code == 200, f"GET {path} -> 200")
+    check(all(f'data-preset="{k}"' in r.text for k in ("clean", "category", "side")) and 'id="preset-side"' in r.text
+          and all(f'value="{v}"' in r.text for v in ("left", "right", "back", "front", "back_left", "back_right",
+                                                    "front_left", "front_right")), "Step 1 presets with the side picker")
     h = client.get("/api/health").json()
     check(h["mode"] == "mock" and h["mock_reason"] == "MOCK=1", f"health reports mock mode: {h}")
 
@@ -74,6 +77,20 @@ def test_sample_flow(client):
     CREATED.append(r.json().get("session_id"))
     check(r.status_code == 200 and r.json()["mode"] == "mock" and main.MOCK_WARNING in r.json()["warnings"],
           "analyze without sample in mock mode -> sample desk with the mock warning")
+
+    # "Use sample desk" with the user's own instruction: without Gemma (mock), a notice says it was not used.
+    mine = "move the Ruffles bag next to the Fritos"
+    r = client.post("/api/analyze", data={"sample": "true", "instruction": mine})
+    CREATED.append(r.json().get("session_id"))
+    n = r.json().get("notice") or ""
+    check(r.status_code == 200 and r.json()["mode"] == "sample" and mine in n and "was not used" in n
+          and n in r.json()["warnings"], f"sample + own instruction in mock mode -> notice ({n[:60]}...)")
+    r = client.post("/api/analyze", data={"sample": "true", "instruction": a["instruction"]})
+    CREATED.append(r.json().get("session_id"))
+    check(r.status_code == 200 and r.json()["notice"] is None, "sample + the sample's own instruction -> no notice")
+    check(a["notice"] is None and a["sample_photo"] is True, "plain sample -> no notice")
+    r = client.post("/api/plan", json={"session_id": sid, "choices": {}, "stacks": {"99": True}})
+    check(r.status_code == 422, "stack for an unknown object -> 422")
 
     bottle = by["water bottle"]["id"]
     choices = {str(bottle): "careful"}
@@ -103,6 +120,12 @@ def test_sample_flow(client):
           and {s["object_id"] for s in steps[:-1]} == {by[n]["id"] for n in trash},
           f"{len(steps)} steps: the {len(trash)} Low trash items, then the bottle")
     check(set(spec["containers"]) == {"cup", "bin", "tray"}, "cup, bin, tray containers")
+    check(all(st["place"] in ("cup", "bin", "tray") and "target" not in st and st["allow_stack"] is False
+              for st in steps), "container steps: place is the container, no target")
+    check(all(len(o["box_px"]) == 4 and len(o["point_px"]) == 2 and len(o["size_m"]) == 3 for o in spec["objects"]),
+          "every spec object has box_px, point_px, size_m")
+    check(spec["source_image"]["path"] == f"outputs/{sid}/photo.jpg" and (main.ROOT / spec["source_image"]["path"]).is_file(),
+          "source_image.path points at the stored photo")
     folder = main.OUTPUTS / sid
     missing = [f for f in SIX_FILES if not (folder / f).is_file()]
     check(not missing, f"all six files on disk ({', '.join(missing) or 'none missing'})")

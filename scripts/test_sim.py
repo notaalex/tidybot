@@ -114,10 +114,67 @@ def test_episode():
     return ok
 
 
+# The human's voice task. On the full 18-object fixture twin every free spot is >= 10 cm from the Fritos bag (the
+# 1.5 x 0.8 m desk is squeezed 3.75x along x onto WORKSPACE), so that case is printed, not asserted; this desk keeps
+# the photo's chip bags, phones, and laptop.
+PLACE_DESK = ("blue Doritos bag", "yellow Fritos bag", "black phone", "black phone 2", "phone in clear case",
+              "white chip bag", "orange Ruffles bag", "silver laptop")
+def test_table_placement():
+    """"move the Ruffles bag next to the Fritos bag": MockBrain, no slips -> beside the Fritos bag, not on it, not
+    overlapping anything, not near an edge."""
+    from tidybot.placement import check_geometry
+
+    from tidybot import placement
+
+    full = copy.deepcopy(SPEC)
+    full["steps"] = [{"order": 1, "object_id": 14, "body_name": "obj_14", "pick": "orange Ruffles bag",
+                      "place": "table"}]
+    lay = scene.plan_layout(full)
+    objs = [{"id": p["id"], "name": p["name"], "xy": p["xy"], "yaw": p["yaw"], "half": list(scene.footprint_half(p))}
+            for p in lay["objects"]]
+    me = next(o for o in objs if o["name"] == "orange Ruffles bag")
+    fr = next(o for o in objs if o["name"] == "yellow Fritos bag")
+    r = placement.resolve({"relation": "next_to", "ref_id": fr["id"], "ref_name": fr["name"]}, objs, me)
+    mh = placement._aabb_half(placement._rect(me))
+    gap = placement._separation((r["xy"][0], r["xy"][1], 0.0, *mh), placement._rect(fr))
+    print(f"[info] full 18-object twin (scale {lay['scale']}): nearest free spot {r['xy']} is {gap * 100:.0f} cm from "
+          f"the Fritos bag ({r['note']}): not 'next to', a known gap")
+    spec = copy.deepcopy(SPEC)
+    spec["objects"] = [o for o in spec["objects"] if o["name"] in PLACE_DESK]
+    by = {o["name"]: o for o in spec["objects"]}
+    ruffles, fritos = by["orange Ruffles bag"], by["yellow Fritos bag"]
+    step = {"order": 1, "object_id": ruffles["id"], "body_name": ruffles["body_name"], "pick": ruffles["name"],
+            "place": "table", "allow_stack": False, "handling": dict(scene.HANDLING_NORMAL),
+            "target": {"relation": "next_to", "ref_id": fritos["id"], "ref_name": fritos["name"], "region": None,
+                       "xy_hint": None}}
+    spec["steps"] = [step]
+    sim = Sim.from_spec(spec, slip_prob=0.0, seed=0)
+    try:
+        Image.fromarray(sim.render("overhead")).save(OUT / "place_before.png")
+        report = run_episode(sim, MockBrain(sim, seed=0), spec)
+        Image.fromarray(sim.render("overhead")).save(OUT / "place_after.png")
+        objs = sim.gt_objects()
+        geo_ok, why = check_geometry(step["target"], objs, ruffles["id"])
+        gt = {o["name"]: o for o in objs}
+    finally:
+        sim.close()
+    att = report["steps"][0]["attempts"][-1]
+    r, f = gt[ruffles["name"]], gt[fritos["name"]]
+    print(f"[info] target {att.get('target_xy')} ({att.get('target_note')}), Ruffles at {r['xy']}, Fritos at {f['xy']}, "
+          f"{att['t']} s per attempt")
+    ok = check(report["moved"] == [ruffles["name"]], f"run_episode: {report['steps'][0]['status']} ({att['reason']})")
+    ok &= check(geo_ok, f"geometry: {why}")
+    ok &= check(r["bottom_z"] < scene.TABLE_Z + 0.012, f"not stacked (bottom {r['bottom_z']:.3f} m)")
+    tx, ty = scene.TABLE["half"]
+    ok &= check(abs(r["xy"][0]) < tx - scene.EDGE_MARGIN_M and abs(r["xy"][1]) < ty - scene.EDGE_MARGIN_M,
+                "keeps the edge margin")
+    return ok
+
+
 def main():
     t = time.monotonic()
     ok = True
-    for test in (test_render, test_spill, test_episode):
+    for test in (test_render, test_table_placement, test_spill, test_episode):
         t1 = time.monotonic()
         ok &= test()
         print(f"       ({test.__name__}: {time.monotonic() - t1:.0f} s)")

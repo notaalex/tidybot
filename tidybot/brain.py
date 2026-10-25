@@ -87,12 +87,14 @@ Objects: {objects}
 Instruction: "{instruction}" """
 
 # Robot loop (tidybot/agent.py). Literal JSON braces, so fill the {placeholders} with .replace().
-# The sim twin draws every object as a simple colored shape, so the prompts say how names map to shapes.
-SIM_LOOK = """The image is a straight-down view of a robot's wooden table in a simulator. Objects are simple colored
-shapes: bags, wrappers, stickers, and bars are flat colored rectangles; phones are dark rectangles; a laptop is a large
-light rectangle; bottles and glasses are round cups seen from above (blue dots inside are the water); eyeglasses are two
-thin rings joined by a bridge. The robot arm (white) sits on the left. Containers: the cup is a dark gray square box,
-the bin is a green box, the tray is a flat white tray."""
+# The sim twin draws objects as flat boxes with the object's photo on top (or plain colored shapes when the twin has
+# no photo), so the prompts say how names map to what the render shows.
+SIM_LOOK = """The image is a straight-down view of a robot's wooden table in a simulator. The light rectangle in the
+middle is a photo of the user's desk, and the objects on it are flat boxes whose tops show a photo of the real object
+(chip bags with their brand printing, wrappers, phones, stickers, a laptop), or plain colored rectangles when there is
+no photo. Bottles and glasses are round cups seen from above (blue dots inside are the water); eyeglasses are two thin
+rings joined by a bridge. The robot arm (white) sits on the left. Containers: the cup is a dark gray square box, the
+bin is a green box, the tray is a flat white tray."""
 
 # Asked for [x, y], Gemma 4 answered [y, x] for 3 of 5 objects on the twin's overhead crop (2026-10-25); asked for its
 # native [y, x] it is consistent. Only the loop's locate uses this; ANALYZE_PROMPT keeps COORD_FORMAT.
@@ -124,6 +126,16 @@ Compare the two images. Success means "{pick}" is no longer at its old spot and 
 It fails if the object is still at its old spot, lies somewhere else on the table, or fell outside the {place}.
 Return JSON {"success": true or false, "reason": "at most 15 words on what you see"}"""
 
+# Table placements ("next to the Fritos bag", "to the back left corner of the desk").
+CHECK_TABLE_PROMPT = """{look}
+The first image was taken before the robot's move, the second one after it.
+The robot tried to pick up "{pick}" and set it down on the table {where}.
+Compare the two images. Is "{pick}" now {where}{stack_rule}? Success means it is no longer at its old spot, lies flat on
+the desk {where}, close to it, {stack_text}
+It fails if the object is still at its old spot, lies far from where it should be, sits on top of another object when
+it should not, or fell off the desk.
+Return JSON {"success": true or false, "reason": "at most 15 words on what you see"}"""
+
 PERCEIVE_PHOTO_PROMPT = """TODO (M7): real top-down desk photo -> JSON with objects (name, category, shape,
 color_hex, point [x, y] in this image's pixels, endpoints for pens) plus cup and bin if present."""
 
@@ -140,7 +152,7 @@ Ignore everything that is not on the desk surface: the floor, chairs, people, ba
 Return minified JSON only (no indentation, no line breaks), with exactly this shape:
 {"desk_corners":[[x,y],[x,y],[x,y],[x,y]],"desk_size_m":[width,depth],"objects":[{"id":1,"name":"blue pen",\
 "category":"pen","shape":"pen","size_class":"small","color_hex":"#1f4fd1","point":[x,y],"box":{box},\
-"endpoints":[[x,y],[x,y]],"target":true,"destination":"cup","liquid":"none","open":false,"flags":["near_edge"],\
+"endpoints":[[x,y],[x,y]],"size_cm":[14,1,1],"target":true,"destination":"cup","liquid":"none","open":false,"flags":["near_edge"],\
 "orientation":"lying flat, tip pointing left","handling":{"approach":"top","yaw_deg":0,"speed":"normal",\
 "keep_upright":false,"grip":"normal","release_height_cm":2,"place":"drop into the cup"},\
 "reason":"Light and sturdy, safe to move."}]}
@@ -173,10 +185,17 @@ Rules:
   drink, not a container.
 - target: true only if the instruction asks to move this object or a group it belongs to ("trash" covers wrappers,
   empty bags, foil, and bottle caps; "my phones" covers every phone, in a case or not). Containers are never targets. Objects the instruction says to leave are not
-  targets.
-- destination: cup | bin | tray. For targets, follow the instruction. If it names no place for the object, use cup for
-  pens and writing tools, bin for trash, and tray for anything that should be set aside safely (drinks, eyeglasses,
-  other). null when target is false.
+  targets. An object named only as a place ("next to the Fritos") is not a target: it stays where it is.
+- destination: for targets, where the instruction puts it: "cup" | "bin" | "tray", or a spot on the desk:
+  {"relation":"next_to","ref":3} with relation next_to | left_of | right_of | in_front_of | behind | on_top_of and
+  ref = the id of the object it goes beside (on_top_of only when the instruction explicitly asks to stack or put it
+  on something; to stack several targets, keep one in place as the base with target false), or
+  {"relation":"region","region":"left"} with region left | right | front | back | center | front_left |
+  front_right | back_left | back_right (as seen in the photo, front = bottom). To group objects (by kind, or all
+  in one area): the first object of each group gets the group's region, and every other member goes next_to an
+  earlier member of the same group. If the instruction names no place, use cup for pens and writing tools, bin
+  for trash, and tray for anything that should be set aside safely. null when target is false.
+- size_cm: your estimate of the object's real [length, width, height] in centimeters.
 - liquid: none | partial (some liquid, not full) | full.
 - open: true when the object holds or can hold liquid and has no cap or lid on it, e.g. an uncapped bottle, a glass,
   a mug. A bottle whose cap lies separately on the desk is open. false otherwise (a capped bottle, a closed can,
@@ -189,6 +208,7 @@ Rules:
 - orientation: at most 6 words for people, e.g. "upright, near the laptop" or "unfolded, lenses down".
 - Do not output any risk level or risk score.
 - handling: only for objects with target true; leave the key out for every other object (the robot won't touch them).
+  Every other key (liquid, open, flags, target, size_cm) is required on every object, targets or not.
   How a careful robot gripper should pick up and place this specific object. approach: top | side.
   yaw_deg: extra gripper rotation in degrees relative to the object's long axis, usually 0. speed: slow | normal |
   fast. keep_upright: true or false. grip: gentle | normal | firm. release_height_cm: 0 to 5. place: a few words.
@@ -516,7 +536,17 @@ class GemmaBrain(Brain):
         """Before / after renders + the step -> {"success": bool, "reason": str}, judged by Gemma."""
         pick = str(step.get("pick") or step.get("name") or "the object").replace('"', "'")
         place = str(step.get("place") or "container")
-        prompt = CHECK_PROMPT.replace("{look}", SIM_LOOK).replace("{pick}", pick).replace("{place}", place)
+        if place == "table":
+            from .placement import describe
+
+            where = str(step.get("destination_text") or describe(step.get("target"), step.get("allow_stack")))
+            stack = bool(step.get("allow_stack")) and (step.get("target") or {}).get("relation") == "on_top_of"
+            prompt = (CHECK_TABLE_PROMPT.replace("{look}", SIM_LOOK).replace("{pick}", pick).replace("{where}", where)
+                      .replace("{stack_rule}", "" if stack else ", not on top of anything")
+                      .replace("{stack_text}", "resting on top of it as asked." if stack
+                               else "and not on top of any other object."))
+        else:
+            prompt = CHECK_PROMPT.replace("{look}", SIM_LOOK).replace("{pick}", pick).replace("{place}", place)
         raw = self._loop_json(prompt, [before, after])
         if isinstance(raw, list) and raw and isinstance(raw[0], dict):
             raw = raw[0]
@@ -573,10 +603,21 @@ class MockBrain(Brain):
         return [float(u), float(v)]
 
     def check(self, before, after, step):
-        """Ground truth: is the step's object resting inside the step's container?"""
+        """Ground truth: is the step's object resting inside the step's container? For a table placement: is it
+        where the target asked (gap below ~6 cm on the requested side, no overlap, not stacked unless allowed)?"""
         self.calls += 1
         name = step.get("body_name") or step.get("pick")
         place = step.get("place")
+        if place == "table":
+            from .placement import check_geometry
+
+            b = self.sim.resolve(name)
+            objs = self.sim.gt_objects()
+            me = next((g for g in objs if g["body_name"] == b), None)
+            if me is None:
+                return {"success": False, "reason": f"{step.get('pick', name)} is missing"}
+            ok, why = check_geometry(step.get("target"), objs, me["id"], allow_stack=bool(step.get("allow_stack")))
+            return {"success": ok, "reason": f"{step.get('pick', name)}: {why}"}
         if self.sim.gt_in_container(name, place):
             return {"success": True, "reason": f"{step.get('pick', name)} is in the {place}"}
         b = self.sim.resolve(name)

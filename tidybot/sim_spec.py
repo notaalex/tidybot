@@ -30,7 +30,10 @@ def _r(v, nd=3):
 
 
 def size_m(obj, scale):
-    """[length, width, height] in real meters, length along the object's yaw (see module docstring)."""
+    """[length, width, height] in real meters, length along the object's yaw (see module docstring).
+    Gemma's size_cm estimate wins when it gave one; otherwise it is estimated from the photo footprint."""
+    if obj.get("size_cm"):
+        return [_r(max(v / 100, MIN_SIZE_M)) for v in obj["size_cm"]]
     sx, sy = scale
     shape = obj["shape"]
     height = BOTTLE_HEIGHT_M if shape == "cup_liquid" and "bottle" in obj["name"].lower() else HEIGHT_HINT_M.get(shape, 0.04)
@@ -97,14 +100,20 @@ def build_spec(*, session_id, created_at, instruction, model, image, analysis, p
         m, c = moves.get(o["id"]), chosen[o["id"]]
         spec_objects.append({
             "id": o["id"], "body_name": f"obj_{o['id']}", "name": o["name"], "category": o["category"],
-            "shape": o["shape"], "size_class": o["size_class"], "size_m": size_m(o, scale), "rgba": o["rgba"],
-            "xy": o["xy"], "yaw": o["yaw"], "footprint": o["footprint"], "attributes": o["attributes"],
+            "shape": o["shape"], "size_class": o["size_class"], "size_m": size_m(o, scale),
+            "size_source": "gemma" if o.get("size_cm") else "photo", "rgba": o["rgba"],
+            "xy": o["xy"], "yaw": o["yaw"], "footprint": o["footprint"],
+            "point_px": list(o["point"]), "box_px": list(o["box"]) if o["box"] else None,
+            "attributes": o["attributes"],
             "risk": o["risk"], "decision": c["decision"], "decided_by": c["decided_by"], "move": m is not None,
-            "destination": m["destination"] if m else None, "order": m["order"] if m else None,
+            "destination": m["place"] if m else None, "target": m["target"] if m else None,
+            "destination_text": m["destination_text"] if m else None, "order": m["order"] if m else None,
             "handling": m["handling"] if m else o["handling"], "sim_hints": sim_hints(o),
         })
     steps = [{"order": m["order"], "object_id": m["object_id"], "body_name": f"obj_{m['object_id']}",
-              "pick": m["name"], "place": m["destination"], "decision": m["decision"], "handling": m["handling"]}
+              "pick": m["name"], "place": m["place"],
+              **({"target": m["target"]} if m["place"] == "table" else {}), "allow_stack": m["allow_stack"],
+              "destination_text": m["destination_text"], "decision": m["decision"], "handling": m["handling"]}
              for m in plan["move"]]
     spec = {
         "version": SPEC_VERSION, "session_id": session_id, "created_at": created_at, "instruction": instruction,
@@ -142,7 +151,8 @@ def render_handoff(spec):
     rows = []
     for s in spec["steps"]:
         o = by_id[s["object_id"]]
-        rows.append(f"| {s['order']} | {o['name']} | {o['risk']['level']} | {s['decision']} | {s['place']} | "
+        where = s["place"] if s["place"] != "table" else f"table: {s['destination_text']} (xy_hint {s['target']['xy_hint']})"
+        rows.append(f"| {s['order']} | {o['name']} | {o['risk']['level']} | {s['decision']} | {where} | "
                     f"{_handling_words(s['handling'])} |")
     stay = [f"- {o['name']} ({o['decision']}{', ' + o['risk']['level'] + ' risk' if o['decision'] == 'skip' else ''})"
             for o in spec["objects"] if not o["move"]]
@@ -183,6 +193,14 @@ def render_handoff(spec):
         "",
         "- Run `steps` in `order`, using each step's `handling`. Never move an object that isn't in `steps`: the "
         "others are obstacles.",
+        "- `place` is `cup`, `bin`, `tray`, or `table`. For `table`, `target` says where: `relation` (next_to, "
+        "left_of, right_of, in_front_of, behind, on_top_of) relative to object `ref_id` (`ref_name`), or "
+        "`relation: \"region\"` with `region` (left, right, front, back, center of the workspace, as seen in the "
+        "photo: left = -x, front = -y). Resolve the spot with live positions (tidybot/placement.py); `xy_hint` is the "
+        "plan-time spot, a fallback. Set the object down gently, never on another object unless `allow_stack` is "
+        "true (a stack the user confirmed), and never near the table edge.",
+        "- Each object has `point_px` and `box_px` in `source_image` pixels (for cutting its texture from the photo "
+        "at `source_image.path`) and `size_m`, the real size (`size_source: \"gemma\"` when Gemma estimated it).",
         "- `approach: \"top\"` descends vertically. `approach: \"side\"` rotates the hand 90 degrees and approaches "
         "horizontally at the object's mid-height (fall back to top with a logged warning if IK fails).",
         "- Hand yaw in the table frame = the object's `yaw` + `handling.yaw_deg` (degrees).",

@@ -156,3 +156,56 @@ def run_episode(sim, brain, spec, on_event=lambda e: None, max_retries=2) -> dic
 - You looked at your screenshots or renders and fixed anything that looks off.
 - No Python warnings or tracebacks in normal runs (except the known `ARB_clip_control` line).
 - Your final answer lists: what works with numbers, files changed, check results, image paths, known gaps, and anything another agent must know.
+
+## 9. Round 2 (human feedback after the first live test)
+
+The human tested the site and asked for the changes below. Sections 1-8 still hold except where this section changes them.
+
+### 9.1 What the human asked for
+1. Free-form instructions must work, e.g. **"move the Ruffles bag next to the Fritos"**. Destinations are no longer only the cup, bin, or tray. That exact voice task failed and must not fail.
+2. **No stacking unless the instruction asks for it.** If a plan would stack one object on another, the user must confirm it first.
+3. **Never place objects near the table edge** (fall risk).
+4. **Objects a little bigger** in the twin, so they are easier to grip.
+5. **Realistic objects:** port the twin rendering from the teammate branch `origin/b/photo-to-twin` (by Justin Yoo): each object textured with its crop from the photo (GrabCut segmentation inside Gemma's box, oriented footprint and yaw, `crop_texture`), real sizes from Gemma's size estimates, and an inpainted photo of the desk as a mat under the objects. Read it with `git show origin/b/photo-to-twin:tidybot/real2sim.py` and `git show origin/b/photo-to-twin:tidybot/scene.py`; port the code, don't merge the branch (it uses the old desk.xml, floating gripper, and Gradio).
+6. Root cause found for the failed run: **"Use sample desk" replaced the user's typed/spoken instruction with the fixture's saved one.**
+
+### 9.2 Destinations (analysis -> plan -> spec)
+- Gemma's `destination` for a target becomes either a container name (`"cup" | "bin" | "tray"`) or a placement object:
+  `{"relation": "next_to" | "left_of" | "right_of" | "in_front_of" | "behind" | "on_top_of", "ref": <id of another object>}` or `{"relation": "region", "region": "left" | "right" | "front" | "back" | "center"}` (a desk area).
+  "left/right/front/back" are as seen in the photo (left = image left = -x, front = image bottom = -y, back = image top = +y).
+- Validation (review.py): an unknown relation, a missing or invalid `ref`, a `ref` equal to the object itself, or a `ref` that is itself moved -> fall back to the container default rule (cup for pens, bin for trash, tray otherwise) with a warning naming the object.
+- **Stacking:** `on_top_of` is a stack. It needs explicit confirmation: the step gets `stack: true` and a decision control in Step 2 ("Stack it on the <ref>?" with **Place next to it** (default) and **Stack it**). Unconfirmed stacks become `next_to` the same ref. Step 3's recap says which items are stacked. Voice mode asks the question and accepts "stack" / "next to".
+- **Spec step fields** (sim_spec.py), replacing the plain `place` string for table placements:
+  `"place": "cup" | "bin" | "tray" | "table"`, and when `place == "table"`: `"target": {"relation", "ref_id", "ref_name", "region", "xy_hint": [x, y]}` (xy_hint = the plan-time resolved spot, for the preview and as a fallback) and `"allow_stack": bool` (true only for a confirmed on_top_of).
+- Spec objects also carry `"box_px": [x0, y0, x1, y1]` and `"point_px": [x, y]` in `source_image` pixels (normalized), and `"size_m": [l, w, h]` when Gemma gave `size_cm`, so the sim can cut textures and size primitives. `source_image.path` must point at the stored photo.
+- The prompt gains `"size_cm": [length, width, height]` per object (real size estimate). Keep the reply short: no new free-text fields.
+
+### 9.3 Placement resolver (`tidybot/placement.py`, new, pure Python, owned by the sim agent)
+`resolve(target, objects_now, mover, *, allow_stack=False) -> {"xy": [x, y], "z_on": float | None, "note": str}`
+- `objects_now`: current footprints (sim gt at run time, or spec footprints at plan time); `mover`: the moved object's footprint size.
+- `next_to` and the directional relations: the nearest spot beside the ref (in that direction; for next_to, the free side closest to the mover's current position) with a gap of about 1.5-2 cm, not overlapping any object or container, inside the reachable area, and at least `EDGE_MARGIN_M` (0.10 m) from every table edge. If the preferred side is blocked, try the other sides, then the nearest free spot; never fail outright.
+- `region`: a free spot in that part of `scene.WORKSPACE` with the same constraints.
+- `on_top_of` with `allow_stack`: the ref's xy, `z_on` = the ref's top. Without `allow_stack` it resolves like `next_to`.
+- The plan-time call fills `xy_hint`; the run-time call (agent.py) uses live positions.
+
+### 9.4 Sim and loop (sim agent)
+- `Sim.place_at(xy, handling, z_on=None)`: set the object down on the table (or on a ref when stacking) at a gentle release height, then release; same handling rules as `place`.
+- Tray and table placements never overlap other objects unless `allow_stack`: pick a free slot, or the free spot beside the tray. The bin may pile (that's what bins are for).
+- run_episode: for `place == "table"`, resolve the target with live positions, place, then check. GemmaBrain.check gets a placement-aware prompt ("Is the Ruffles bag now next to the Fritos bag, not on top of anything?"); MockBrain checks geometry (gap below ~6 cm on the requested side, not stacked unless allowed).
+- **Bigger objects:** raise the crowding floor so primitives are at least ~0.7x real size when possible, sized so every pickable object stays within the Panda's grasp; use more of the reachable area if needed (update `WORKSPACE` only if test_vision and the rest still pass).
+- **Realistic textures** (`tidybot/textures.py`, new): from the spec's `source_image` + each object's `box_px`/`point_px`, GrabCut the object, crop its oriented texture (as in the branch), and put it on the object's top face (box primitives; bags, wrappers, phones, laptop, stickers). Add the inpainted desk mat over `WORKSPACE` (visual only). Cache textures in `outputs/<session_id>/tex/`. Must degrade gracefully (no photo or failed segmentation -> plain color, no crash). Look at the renders: the twin should read like the photo.
+
+### 9.5 Web and logic (web agent)
+- "Use sample desk" keeps the user's instruction: if the instruction box differs from the sample's saved instruction and Gemma is available (not mock), analyze the sample photo with real Gemma and that instruction; otherwise use the saved analysis and show a notice that the typed instruction was not used.
+- Steps 2-4 show table destinations in words ("-> next to the Fritos bag", "-> left side of the desk", "-> on top of black phone (stack, needs your OK)"), the twin preview draws the resolved `xy_hint` with an arrow, and the risk/handoff tables include it.
+- test_risk / test_web cover: relative destinations validated, stacking needs confirmation and defaults to next_to, a sample-desk analyze with a custom instruction in mock mode shows the notice.
+
+### 9.6 Presets (quick demos, human request)
+- Step 1 gets preset buttons that fill the instruction box and analyze right away, given the input photo:
+  - **Clean up**: "Clean up my desk: trash in the bin, drinks on the tray, everything else lined up neatly where it is. Leave the laptop."
+  - **Arrange by category**: "Arrange my desk by category: group objects of the same kind together, each group in its own area of the desk. Leave the laptop."
+  - **Move to one side**: "Move everything to the left side of the desk. Leave the laptop." with a small side/corner picker (left, right, back, front, and the four corners).
+- Voice: in voice mode, and from the mic button in Step 1, saying a preset name ("clean up", "arrange by category", "move everything to the left / to the back right corner") selects that preset. Free-form speech still works as before.
+- Regions gain corners: `region` is `left | right | front | back | center | front_left | front_right | back_left | back_right` (as seen in the photo). placement.resolve packs several objects into one region without overlap, one after another with live positions.
+- "Group together" uses the existing relations: the first object of a group goes to the group's region, the rest go `next_to` an earlier member of the same group. The prompt tells Gemma this; Python validates as usual.
+- Presets never stack and keep the edge margin, like every other placement. High-risk items still default to Skip.

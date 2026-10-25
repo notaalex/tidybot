@@ -461,6 +461,78 @@ class Sim:
         self._hold(SETTLE_S)
         self._grasp = None
 
+    def place_at(self, xy, handling, z_on=None, yaw_delta=0.0) -> None:
+        """Carry the held object (or nothing, after a slip) above table point xy, set it down there (its center on
+        xy) at a gentle release height above the table, or above z_on when stacking on another object, let go, park.
+        Same handling rules as place; the last few centimeters are always level. yaw_delta: turn the object about
+        the vertical by this much on the way (placement.resolve turns a long object 90 degrees to fit a gap)."""
+        h = _handling(handling)
+        g = self._grasp or {"approach": "top", "quat": yaw_quat(0.0), "offset": FINGER_CLEAR, "body": None,
+                            "dir": None, "handling": h}
+        x, y = float(xy[0]), float(xy[1])
+        offset = g["offset"]
+        if self.attached:
+            offset = float(self._tcp()[2] - self._aabb(self.attached)[0][2])
+        surface = scene.TABLE_Z if z_on is None else float(z_on)
+        release = min(h["release_height_cm"], 1.0) / 100.0  # set it down, don't drop it
+        z_carry = max(scene.TABLE_Z + CLEAR_Z, surface + 0.08) + offset
+        quat = g["quat"]
+        if g["approach"] == "side":
+            d = np.array([x, y]) - np.array(scene.ARM_BASE_XY)
+            quat = yaw_quat(0, "side", d / np.linalg.norm(d))
+        elif yaw_delta:  # turn the hand (and the welded object) about the vertical; +-90 give the same footprint
+            for dy in (yaw_delta, yaw_delta - math.pi):
+                qz, q = np.array([math.cos(dy / 2), 0.0, 0.0, math.sin(dy / 2)]), np.zeros(4)
+                mujoco.mju_mulQuat(q, qz, np.asarray(g["quat"], float))
+                if self.arm.solve([x, y, z_carry], q, self._q_cmd)[1]:
+                    quat = q
+                    break
+            else:
+                self.log.append("cannot turn the object to fit the spot; placing it unturned")
+        upright = h["keep_upright"]
+        carry_quat = quat if (upright or not self.attached) else None
+        ok = self._move([x, y, z_carry], carry_quat, h["speed"], upright, g["approach"])
+        if not ok and carry_quat is None:
+            ok = self._move([x, y, z_carry], quat, h["speed"], False, g["approach"])
+        if ok:
+            self._move([x, y, z_carry], quat, "normal", True, g["approach"])  # level the hand above the spot
+            if self.attached:  # the grasp point is rarely the object's center: put the center on xy
+                c = self.data.xpos[self.body_id[self.attached]]
+                tcp = self._tcp()
+                x, y = x - float(c[0] - tcp[0]), y - float(c[1] - tcp[1])
+            approach_speed = "slow" if h["speed"] == "slow" else "normal"
+            z_rel = surface + release + offset
+            self._move([x, y, z_rel], quat, approach_speed, True, g["approach"]) or \
+                self._move([x, y, z_rel], quat, approach_speed, False, g["approach"])
+            # the position servos settle a few cm off the commanded pose: close the loop on the object's xy
+            goal = np.array([float(xy[0]), float(xy[1])])
+            for _ in range(3):
+                self._hold(0.15)
+                cur = self.data.xpos[self.body_id[self.attached]][:2] if self.attached else self._tcp()[:2]
+                err = goal - cur
+                if np.linalg.norm(err) < 0.004:
+                    break
+                x, y = x + float(err[0]), y + float(err[1])
+                self._move([x, y, z_rel], quat, "slow", True, g["approach"])
+        else:
+            self.log.append(f"cannot reach above ({x:.2f}, {y:.2f}); releasing where the arm is")
+        self._hold(0.1)
+        held = self.attached
+        self._detach()
+        self._fingers(0.08, 0.3)
+        if held and self.objects[held]["kind"] == "glasses" and h["grip"] == "firm":
+            self._break(held, "squeezed with a firm grip")
+        tcp = self._tcp()
+        if g["approach"] == "side":
+            d = np.array([x, y]) - np.array(scene.ARM_BASE_XY)
+            d = d / np.linalg.norm(d)
+            self._move(np.concatenate([tcp[:2] - d * 0.08, [tcp[2]]]), self._hand_quat(), "normal", True, "side")
+            tcp = self._tcp()
+        self._move(tcp + [0, 0, 0.10], self._hand_quat(), "normal", True, g["approach"])
+        self._go_park()
+        self._hold(SETTLE_S)
+        self._grasp = None
+
     def _choose_slot(self, container, hx, hy, body):
         """Lowest free spot in the container for an object of half extents hx, hy (prefers the floor,
         then the center). -> (x, y, surface_z)."""
@@ -498,9 +570,11 @@ class Sim:
             bid = self.body_id[b]
             pos = self.data.xpos[bid]
             lo, hi = self._aabb(b)
+            hx, hy = scene.footprint_half(p)
             out.append({"id": p["id"], "name": p["name"], "body_name": b, "shape": p["shape"],
                         "xy": [round(float(pos[0]), 4), round(float(pos[1]), 4)], "z": round(float(pos[2]), 4),
-                        "top_z": round(float(hi[2]), 4), "yaw": round(self._yaw(b), 3),
+                        "top_z": round(float(hi[2]), 4), "bottom_z": round(float(lo[2]), 4),
+                        "half": [round(hx, 4), round(hy, 4)], "yaw": round(self._yaw(b), 3),
                         "container": None if self.attached == b else self._which_container(pos),
                         "held": self.attached == b, "movable": b in self.movable,
                         "broken": p["name"] in self.broken, "nudged_m": p.get("nudged_m", 0.0)})

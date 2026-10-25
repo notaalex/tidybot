@@ -149,7 +149,7 @@ export function mountRunStep(root, { sessionId, speak = null, steps = [], start 
   function listSteps() {
     log.replaceChildren();
     items.clear();
-    for (const st of steps || []) stepItem(st.order, `Moving ${st.pick} -> ${st.place}`);
+    for (const st of steps || []) stepItem(st.order, `Moving ${st.pick} -> ${st.destination_text || st.place}`);
   }
 
   function onStep(e) {
