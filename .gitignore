@@ -5,5 +5,4 @@ __pycache__/
 .venv/
 venv/
 .DS_Store
-.gradio/
 MUJOCO_LOG.TXT

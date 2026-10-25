@@ -1,0 +1,1721 @@
+{
+  "version": 1,
+  "session_id": "fixture00001",
+  "created_at": "2026-10-25T15:00:00Z",
+  "instruction": "Tidy my desk: trash in the bin, the water bottle and my phones on the tray. Leave the laptop and the stickers.",
+  "model": "hand-annotated fixture (sim agent)",
+  "notes": [
+    "Hand-written by the sim agent from fixtures/photos/desk_screenshot.png until the web agent's real sim_spec.json exists.",
+    "Pixel points and boxes were annotated by hand and mapped with real2sim.table_homography exactly like the web pipeline.",
+    "Objects 17 (glass of water, full) and 18 (eyeglasses, lenses down) are NOT in the photo: they were added so the spill and break checks have something to act on.",
+    "Risk levels and decisions emulate the rubric: phones are Never (skipped), the bottle and the two added items are High with a 'Move it carefully' override."
+  ],
+  "source_image": {
+    "path": "fixtures/photos/desk_screenshot.png",
+    "width": 1362,
+    "height": 1016
+  },
+  "frame": {
+    "units": "m",
+    "scene": "assets/droids/tidybot_scene.xml",
+    "table_top_z": 0.76,
+    "workspace": {
+      "x": [
+        -0.2,
+        0.25
+      ],
+      "y": [
+        -0.25,
+        0.25
+      ]
+    },
+    "arm_base_xy": [
+      -0.5,
+      0.0
+    ],
+    "axes": "origin at table center; x right, y up as seen from the overhead camera; yaw in radians, counterclockwise from +x",
+    "mapping": "desk_corners",
+    "desk_corners_px": [
+      [
+        25,
+        128
+      ],
+      [
+        1362,
+        92
+      ],
+      [
+        1362,
+        1016
+      ],
+      [
+        0,
+        1016
+      ]
+    ],
+    "desk_size_m": [
+      1.5,
+      0.8
+    ],
+    "scale": {
+      "x": 0.3,
+      "y": 0.625
+    }
+  },
+  "containers": {
+    "cup": {
+      "xy": [
+        -0.25,
+        0.4
+      ],
+      "inner_half": 0.065,
+      "wall_h": 0.12,
+      "source": "default",
+      "object_id": null
+    },
+    "bin": {
+      "xy": [
+        -0.2,
+        -0.4
+      ],
+      "inner_half": 0.1,
+      "wall_h": 0.08,
+      "source": "default",
+      "object_id": null
+    },
+    "tray": {
+      "xy": [
+        0.0,
+        0.4
+      ],
+      "inner_half": 0.1,
+      "wall_h": 0.02,
+      "source": "default",
+      "object_id": null
+    }
+  },
+  "objects": [
+    {
+      "id": 1,
+      "body_name": "obj_1",
+      "name": "blue Doritos bag",
+      "category": "trash",
+      "shape": "box",
+      "size_class": "small",
+      "size_m": [
+        0.055,
+        0.068,
+        0.03
+      ],
+      "rgba": [
+        0.141,
+        0.337,
+        0.722,
+        1
+      ],
+      "xy": [
+        0.015,
+        0.193
+      ],
+      "yaw": 0.0,
+      "footprint": [
+        [
+          -0.013,
+          0.159
+        ],
+        [
+          0.042,
+          0.227
+        ]
+      ],
+      "attributes": {
+        "liquid": "none",
+        "fragile": false,
+        "sharp": false,
+        "hot": false,
+        "electronic": false,
+        "near_edge": false,
+        "tipped": false,
+        "stacked": false,
+        "lenses_down": false,
+        "folded": false,
+        "orientation": "crumpled, lying flat"
+      },
+      "risk": {
+        "level": "low",
+        "reasons": [
+          "No hazards found"
+        ]
+      },
+      "decision": "normal",
+      "decided_by": "default",
+      "move": true,
+      "destination": "bin",
+      "order": 1,
+      "handling": {
+        "approach": "top",
+        "yaw_deg": 0,
+        "speed": "normal",
+        "keep_upright": false,
+        "grip": "normal",
+        "release_height_cm": 2,
+        "place": "drop it in the bin"
+      },
+      "sim_hints": {},
+      "source_px": {
+        "point": [
+          648,
+          212
+        ],
+        "box": [
+          568,
+          155,
+          730,
+          272
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "body_name": "obj_2",
+      "name": "yellow Fritos bag",
+      "category": "trash",
+      "shape": "box",
+      "size_class": "small",
+      "size_m": [
+        0.074,
+        0.094,
+        0.03
+      ],
+      "rgba": [
+        0.898,
+        0.722,
+        0.118,
+        1
+      ],
+      "xy": [
+        -0.068,
+        0.104
+      ],
+      "yaw": 0.0,
+      "footprint": [
+        [
+          -0.105,
+          0.057
+        ],
+        [
+          -0.031,
+          0.151
+        ]
+      ],
+      "attributes": {
+        "liquid": "none",
+        "fragile": false,
+        "sharp": false,
+        "hot": false,
+        "electronic": false,
+        "near_edge": false,
+        "tipped": false,
+        "stacked": false,
+        "lenses_down": false,
+        "folded": false,
+        "orientation": "lying flat, touching the phone"
+      },
+      "risk": {
+        "level": "low",
+        "reasons": [
+          "No hazards found"
+        ]
+      },
+      "decision": "normal",
+      "decided_by": "default",
+      "move": true,
+      "destination": "bin",
+      "order": 2,
+      "handling": {
+        "approach": "top",
+        "yaw_deg": 0,
+        "speed": "normal",
+        "keep_upright": false,
+        "grip": "normal",
+        "release_height_cm": 2,
+        "place": "drop it in the bin"
+      },
+      "sim_hints": {},
+      "source_px": {
+        "point": [
+          402,
+          377
+        ],
+        "box": [
+          295,
+          296,
+          510,
+          458
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "body_name": "obj_3",
+      "name": "black phone",
+      "category": "electronic",
+      "shape": "phone",
+      "size_class": "small",
+      "size_m": [
+        0.067,
+        0.072,
+        0.01
+      ],
+      "rgba": [
+        0.106,
+        0.106,
+        0.122,
+        1
+      ],
+      "xy": [
+        -0.103,
+        0.138
+      ],
+      "yaw": 0.0,
+      "footprint": [
+        [
+          -0.136,
+          0.102
+        ],
+        [
+          -0.069,
+          0.174
+        ]
+      ],
+      "attributes": {
+        "liquid": "none",
+        "fragile": false,
+        "sharp": false,
+        "hot": false,
+        "electronic": true,
+        "near_edge": false,
+        "tipped": false,
+        "stacked": false,
+        "lenses_down": false,
+        "folded": false,
+        "orientation": "face down, flat"
+      },
+      "risk": {
+        "level": "never",
+        "reasons": [
+          "Electronic device: the robot never moves electronics"
+        ]
+      },
+      "decision": "skip",
+      "decided_by": "locked",
+      "move": false,
+      "destination": "tray",
+      "order": null,
+      "handling": {
+        "approach": "top",
+        "yaw_deg": 0,
+        "speed": "slow",
+        "keep_upright": true,
+        "grip": "gentle",
+        "release_height_cm": 1,
+        "place": ""
+      },
+      "sim_hints": {},
+      "source_px": {
+        "point": [
+          300,
+          318
+        ],
+        "box": [
+          205,
+          256,
+          398,
+          380
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "body_name": "obj_4",
+      "name": "blue granola bar",
+      "category": "other",
+      "shape": "box",
+      "size_class": "small",
+      "size_m": [
+        0.064,
+        0.044,
+        0.02
+      ],
+      "rgba": [
+        0.239,
+        0.561,
+        0.839,
+        1
+      ],
+      "xy": [
+        -0.154,
+        0.036
+      ],
+      "yaw": 0.0,
+      "footprint": [
+        [
+          -0.186,
+          0.014
+        ],
+        [
+          -0.122,
+          0.058
+        ]
+      ],
+      "attributes": {
+        "liquid": "none",
+        "fragile": false,
+        "sharp": false,
+        "hot": false,
+        "electronic": false,
+        "near_edge": false,
+        "tipped": false,
+        "stacked": false,
+        "lenses_down": false,
+        "folded": false,
+        "orientation": "sealed, lying flat"
+      },
+      "risk": {
+        "level": "low",
+        "reasons": [
+          "No hazards found"
+        ]
+      },
+      "decision": "leave",
+      "decided_by": "locked",
+      "move": false,
+      "destination": null,
+      "order": null,
+      "handling": null,
+      "sim_hints": {},
+      "source_px": {
+        "point": [
+          147,
+          502
+        ],
+        "box": [
+          55,
+          465,
+          240,
+          540
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "body_name": "obj_5",
+      "name": "silver foil wrapper",
+      "category": "trash",
+      "shape": "paper",
+      "size_class": "small",
+      "size_m": [
+        0.028,
+        0.03,
+        0.03
+      ],
+      "rgba": [
+        0.788,
+        0.796,
+        0.816,
+        1
+      ],
+      "xy": [
+        -0.14,
+        0.067
+      ],
+      "yaw": 0.0,
+      "footprint": [
+        [
+          -0.154,
+          0.052
+        ],
+        [
+          -0.126,
+          0.082
+        ]
+      ],
+      "attributes": {
+        "liquid": "none",
+        "fragile": false,
+        "sharp": false,
+        "hot": false,
+        "electronic": false,
+        "near_edge": false,
+        "tipped": false,
+        "stacked": false,
+        "lenses_down": false,
+        "folded": false,
+        "orientation": "crumpled foil scrap"
+      },
+      "risk": {
+        "level": "low",
+        "reasons": [
+          "No hazards found"
+        ]
+      },
+      "decision": "normal",
+      "decided_by": "default",
+      "move": true,
+      "destination": "bin",
+      "order": 3,
+      "handling": {
+        "approach": "top",
+        "yaw_deg": 0,
+        "speed": "normal",
+        "keep_upright": false,
+        "grip": "normal",
+        "release_height_cm": 2,
+        "place": "drop it in the bin"
+      },
+      "sim_hints": {},
+      "source_px": {
+        "point": [
+          190,
+          446
+        ],
+        "box": [
+          150,
+          420,
+          228,
+          472
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "body_name": "obj_6",
+      "name": "white X sticker",
+      "category": "other",
+      "shape": "box",
+      "size_class": "small",
+      "size_m": [
+        0.033,
+        0.05,
+        0.002
+      ],
+      "rgba": [
+        0.91,
+        0.91,
+        0.91,
+        1
+      ],
+      "xy": [
+        -0.118,
+        0.015
+      ],
+      "yaw": 0.0,
+      "footprint": [
+        [
+          -0.134,
+          -0.012
+        ],
+        [
+          -0.101,
+          0.038
+        ]
+      ],
+      "attributes": {
+        "liquid": "none",
+        "fragile": false,
+        "sharp": false,
+        "hot": false,
+        "electronic": false,
+        "near_edge": false,
+        "tipped": false,
+        "stacked": false,
+        "lenses_down": false,
+        "folded": false,
+        "orientation": "flat sticker"
+      },
+      "risk": {
+        "level": "low",
+        "reasons": [
+          "No hazards found"
+        ]
+      },
+      "decision": "leave",
+      "decided_by": "locked",
+      "move": false,
+      "destination": null,
+      "order": null,
+      "handling": null,
+      "sim_hints": {},
+      "source_px": {
+        "point": [
+          252,
+          538
+        ],
+        "box": [
+          205,
+          497,
+          300,
+          585
+        ]
+      }
+    },
+    {
+      "id": 7,
+      "body_name": "obj_7",
+      "name": "black X sticker",
+      "category": "other",
+      "shape": "box",
+      "size_class": "small",
+      "size_m": [
+        0.027,
+        0.045,
+        0.002
+      ],
+      "rgba": [
+        0.125,
+        0.125,
+        0.125,
+        1
+      ],
+      "xy": [
+        -0.104,
+        -0.012
+      ],
+      "yaw": 0.0,
+      "footprint": [
+        [
+          -0.117,
+          -0.034
+        ],
+        [
+          -0.09,
+          0.011
+        ]
+      ],
+      "attributes": {
+        "liquid": "none",
+        "fragile": false,
+        "sharp": false,
+        "hot": false,
+        "electronic": false,
+        "near_edge": false,
+        "tipped": false,
+        "stacked": false,
+        "lenses_down": false,
+        "folded": false,
+        "orientation": "flat sticker"
+      },
+      "risk": {
+        "level": "low",
+        "reasons": [
+          "No hazards found"
+        ]
+      },
+      "decision": "leave",
+      "decided_by": "locked",
+      "move": false,
+      "destination": null,
+      "order": null,
+      "handling": null,
+      "sim_hints": {},
+      "source_px": {
+        "point": [
+          292,
+          585
+        ],
+        "box": [
+          255,
+          545,
+          330,
+          625
+        ]
+      }
+    },
+    {
+      "id": 8,
+      "body_name": "obj_8",
+      "name": "open water bottle",
+      "category": "drink",
+      "shape": "cup_liquid",
+      "size_class": "small",
+      "size_m": [
+        0.045,
+        0.14,
+        0.2
+      ],
+      "rgba": [
+        0.788,
+        0.839,
+        0.89,
+        1
+      ],
+      "xy": [
+        -0.009,
+        0.05
+      ],
+      "yaw": 0.0,
+      "footprint": [
+        [
+          -0.031,
+          -0.011
+        ],
+        [
+          0.014,
+          0.129
+        ]
+      ],
+      "attributes": {
+        "liquid": "partial",
+        "fragile": false,
+        "sharp": false,
+        "hot": false,
+        "electronic": false,
+        "near_edge": false,
+        "tipped": false,
+        "stacked": false,
+        "lenses_down": false,
+        "folded": false,
+        "orientation": "upright, cap off, about a third full"
+      },
+      "risk": {
+        "level": "high",
+        "reasons": [
+          "Liquid 12 cm from black phone: could damage electronics",
+          "Some liquid: may spill"
+        ]
+      },
+      "decision": "careful",
+      "decided_by": "user_override",
+      "move": true,
+      "destination": "tray",
+      "order": 8,
+      "handling": {
+        "approach": "side",
+        "yaw_deg": 0,
+        "speed": "slow",
+        "keep_upright": true,
+        "grip": "gentle",
+        "release_height_cm": 1,
+        "place": "set down slowly, keep upright"
+      },
+      "sim_hints": {
+        "liquid_fill": 0.5,
+        "liquid_balls": 10
+      },
+      "source_px": {
+        "point": [
+          575,
+          470
+        ],
+        "box": [
+          512,
+          330,
+          640,
+          580
+        ]
+      }
+    },
+    {
+      "id": 9,
+      "body_name": "obj_9",
+      "name": "blue bottle cap",
+      "category": "other",
+      "shape": "box",
+      "size_class": "small",
+      "size_m": [
+        0.016,
+        0.027,
+        0.012
+      ],
+      "rgba": [
+        0.227,
+        0.482,
+        0.878,
+        1
+      ],
+      "xy": [
+        -0.047,
+        -0.09
+      ],
+      "yaw": 0.0,
+      "footprint": [
+        [
+          -0.055,
+          -0.103
+        ],
+        [
+          -0.039,
+          -0.076
+        ]
+      ],
+      "attributes": {
+        "liquid": "none",
+        "fragile": false,
+        "sharp": false,
+        "hot": false,
+        "electronic": false,
+        "near_edge": false,
+        "tipped": false,
+        "stacked": false,
+        "lenses_down": false,
+        "folded": false,
+        "orientation": "upside down"
+      },
+      "risk": {
+        "level": "low",
+        "reasons": [
+          "No hazards found"
+        ]
+      },
+      "decision": "normal",
+      "decided_by": "default",
+      "move": true,
+      "destination": "tray",
+      "order": 4,
+      "handling": {
+        "approach": "top",
+        "yaw_deg": 0,
+        "speed": "normal",
+        "keep_upright": false,
+        "grip": "normal",
+        "release_height_cm": 2,
+        "place": "put it next to the bottle"
+      },
+      "sim_hints": {},
+      "source_px": {
+        "point": [
+          456,
+          724
+        ],
+        "box": [
+          432,
+          700,
+          480,
+          748
+        ]
+      }
+    },
+    {
+      "id": 10,
+      "body_name": "obj_10",
+      "name": "blue snack wrapper",
+      "category": "trash",
+      "shape": "paper",
+      "size_class": "small",
+      "size_m": [
+        0.032,
+        0.04,
+        0.03
+      ],
+      "rgba": [
+        0.29,
+        0.561,
+        0.863,
+        1
+      ],
+      "xy": [
+        0.069,
+        0.134
+      ],
+      "yaw": 0.0,
+      "footprint": [
+        [
+          0.053,
+          0.114
+        ],
+        [
+          0.085,
+          0.154
+        ]
+      ],
+      "attributes": {
+        "liquid": "none",
+        "fragile": false,
+        "sharp": false,
+        "hot": false,
+        "electronic": false,
+        "near_edge": false,
+        "tipped": false,
+        "stacked": false,
+        "lenses_down": false,
+        "folded": false,
+        "orientation": "torn open, crumpled"
+      },
+      "risk": {
+        "level": "low",
+        "reasons": [
+          "No hazards found"
+        ]
+      },
+      "decision": "normal",
+      "decided_by": "default",
+      "move": true,
+      "destination": "bin",
+      "order": 5,
+      "handling": {
+        "approach": "top",
+        "yaw_deg": 0,
+        "speed": "normal",
+        "keep_upright": false,
+        "grip": "normal",
+        "release_height_cm": 2,
+        "place": "drop it in the bin"
+      },
+      "sim_hints": {},
+      "source_px": {
+        "point": [
+          808,
+          314
+        ],
+        "box": [
+          762,
+          280,
+          858,
+          350
+        ]
+      }
+    },
+    {
+      "id": 11,
+      "body_name": "obj_11",
+      "name": "black phone 2",
+      "category": "electronic",
+      "shape": "phone",
+      "size_class": "small",
+      "size_m": [
+        0.038,
+        0.092,
+        0.01
+      ],
+      "rgba": [
+        0.086,
+        0.086,
+        0.102,
+        1
+      ],
+      "xy": [
+        0.068,
+        0.037
+      ],
+      "yaw": 0.0,
+      "footprint": [
+        [
+          0.049,
+          -0.009
+        ],
+        [
+          0.087,
+          0.083
+        ]
+      ],
+      "attributes": {
+        "liquid": "none",
+        "fragile": false,
+        "sharp": false,
+        "hot": false,
+        "electronic": true,
+        "near_edge": false,
+        "tipped": false,
+        "stacked": false,
+        "lenses_down": false,
+        "folded": false,
+        "orientation": "screen up, flat"
+      },
+      "risk": {
+        "level": "never",
+        "reasons": [
+          "Electronic device: the robot never moves electronics"
+        ]
+      },
+      "decision": "skip",
+      "decided_by": "locked",
+      "move": false,
+      "destination": "tray",
+      "order": null,
+      "handling": {
+        "approach": "top",
+        "yaw_deg": 0,
+        "speed": "slow",
+        "keep_upright": true,
+        "grip": "gentle",
+        "release_height_cm": 1,
+        "place": ""
+      },
+      "sim_hints": {},
+      "source_px": {
+        "point": [
+          803,
+          490
+        ],
+        "box": [
+          748,
+          408,
+          860,
+          572
+        ]
+      }
+    },
+    {
+      "id": 12,
+      "body_name": "obj_12",
+      "name": "phone in clear case",
+      "category": "electronic",
+      "shape": "phone",
+      "size_class": "small",
+      "size_m": [
+        0.043,
+        0.082,
+        0.01
+      ],
+      "rgba": [
+        0.914,
+        0.847,
+        0.871,
+        1
+      ],
+      "xy": [
+        0.128,
+        0.109
+      ],
+      "yaw": 0.0,
+      "footprint": [
+        [
+          0.106,
+          0.068
+        ],
+        [
+          0.149,
+          0.15
+        ]
+      ],
+      "attributes": {
+        "liquid": "none",
+        "fragile": false,
+        "sharp": false,
+        "hot": false,
+        "electronic": true,
+        "near_edge": false,
+        "tipped": false,
+        "stacked": false,
+        "lenses_down": false,
+        "folded": false,
+        "orientation": "face down, flat"
+      },
+      "risk": {
+        "level": "never",
+        "reasons": [
+          "Electronic device: the robot never moves electronics"
+        ]
+      },
+      "decision": "skip",
+      "decided_by": "locked",
+      "move": false,
+      "destination": "tray",
+      "order": null,
+      "handling": {
+        "approach": "top",
+        "yaw_deg": 0,
+        "speed": "slow",
+        "keep_upright": true,
+        "grip": "gentle",
+        "release_height_cm": 1,
+        "place": ""
+      },
+      "sim_hints": {},
+      "source_px": {
+        "point": [
+          986,
+          356
+        ],
+        "box": [
+          922,
+          283,
+          1050,
+          430
+        ]
+      }
+    },
+    {
+      "id": 13,
+      "body_name": "obj_13",
+      "name": "white chip bag",
+      "category": "trash",
+      "shape": "box",
+      "size_class": "small",
+      "size_m": [
+        0.063,
+        0.084,
+        0.03
+      ],
+      "rgba": [
+        0.933,
+        0.918,
+        0.886,
+        1
+      ],
+      "xy": [
+        0.208,
+        0.081
+      ],
+      "yaw": 0.0,
+      "footprint": [
+        [
+          0.176,
+          0.039
+        ],
+        [
+          0.239,
+          0.123
+        ]
+      ],
+      "attributes": {
+        "liquid": "none",
+        "fragile": false,
+        "sharp": false,
+        "hot": false,
+        "electronic": false,
+        "near_edge": false,
+        "tipped": false,
+        "stacked": false,
+        "lenses_down": false,
+        "folded": false,
+        "orientation": "lying flat near the right edge"
+      },
+      "risk": {
+        "level": "low",
+        "reasons": [
+          "No hazards found"
+        ]
+      },
+      "decision": "normal",
+      "decided_by": "default",
+      "move": true,
+      "destination": "bin",
+      "order": 6,
+      "handling": {
+        "approach": "top",
+        "yaw_deg": 0,
+        "speed": "normal",
+        "keep_upright": false,
+        "grip": "normal",
+        "release_height_cm": 2,
+        "place": "drop it in the bin"
+      },
+      "sim_hints": {},
+      "source_px": {
+        "point": [
+          1232,
+          403
+        ],
+        "box": [
+          1135,
+          328,
+          1328,
+          478
+        ]
+      }
+    },
+    {
+      "id": 14,
+      "body_name": "obj_14",
+      "name": "orange Ruffles bag",
+      "category": "trash",
+      "shape": "box",
+      "size_class": "small",
+      "size_m": [
+        0.071,
+        0.121,
+        0.03
+      ],
+      "rgba": [
+        0.914,
+        0.475,
+        0.165,
+        1
+      ],
+      "xy": [
+        0.156,
+        -0.034
+      ],
+      "yaw": 0.0,
+      "footprint": [
+        [
+          0.121,
+          -0.094
+        ],
+        [
+          0.192,
+          0.027
+        ]
+      ],
+      "attributes": {
+        "liquid": "none",
+        "fragile": false,
+        "sharp": false,
+        "hot": false,
+        "electronic": false,
+        "near_edge": false,
+        "tipped": false,
+        "stacked": false,
+        "lenses_down": false,
+        "folded": false,
+        "orientation": "lying flat"
+      },
+      "risk": {
+        "level": "low",
+        "reasons": [
+          "No hazards found"
+        ]
+      },
+      "decision": "normal",
+      "decided_by": "default",
+      "move": true,
+      "destination": "bin",
+      "order": 7,
+      "handling": {
+        "approach": "top",
+        "yaw_deg": 0,
+        "speed": "normal",
+        "keep_upright": false,
+        "grip": "normal",
+        "release_height_cm": 2,
+        "place": "drop it in the bin"
+      },
+      "sim_hints": {},
+      "source_px": {
+        "point": [
+          1072,
+          615
+        ],
+        "box": [
+          965,
+          505,
+          1180,
+          725
+        ]
+      }
+    },
+    {
+      "id": 15,
+      "body_name": "obj_15",
+      "name": "black SpaceX sticker",
+      "category": "other",
+      "shape": "box",
+      "size_class": "small",
+      "size_m": [
+        0.051,
+        0.063,
+        0.002
+      ],
+      "rgba": [
+        0.082,
+        0.082,
+        0.082,
+        1
+      ],
+      "xy": [
+        0.089,
+        -0.042
+      ],
+      "yaw": 0.0,
+      "footprint": [
+        [
+          0.063,
+          -0.073
+        ],
+        [
+          0.114,
+          -0.01
+        ]
+      ],
+      "attributes": {
+        "liquid": "none",
+        "fragile": false,
+        "sharp": false,
+        "hot": false,
+        "electronic": false,
+        "near_edge": false,
+        "tipped": false,
+        "stacked": false,
+        "lenses_down": false,
+        "folded": false,
+        "orientation": "flat sticker"
+      },
+      "risk": {
+        "level": "low",
+        "reasons": [
+          "No hazards found"
+        ]
+      },
+      "decision": "leave",
+      "decided_by": "locked",
+      "move": false,
+      "destination": null,
+      "order": null,
+      "handling": null,
+      "sim_hints": {},
+      "source_px": {
+        "point": [
+          865,
+          632
+        ],
+        "box": [
+          788,
+          575,
+          942,
+          688
+        ]
+      }
+    },
+    {
+      "id": 16,
+      "body_name": "obj_16",
+      "name": "silver laptop",
+      "category": "electronic",
+      "shape": "box",
+      "size_class": "small",
+      "size_m": [
+        0.085,
+        0.098,
+        0.02
+      ],
+      "rgba": [
+        0.769,
+        0.776,
+        0.792,
+        1
+      ],
+      "xy": [
+        0.209,
+        0.22
+      ],
+      "yaw": 0.0,
+      "footprint": [
+        [
+          0.165,
+          0.174
+        ],
+        [
+          0.25,
+          0.272
+        ]
+      ],
+      "attributes": {
+        "liquid": "none",
+        "fragile": false,
+        "sharp": false,
+        "hot": false,
+        "electronic": true,
+        "near_edge": false,
+        "tipped": false,
+        "stacked": false,
+        "lenses_down": false,
+        "folded": false,
+        "orientation": "closed, corner of the desk"
+      },
+      "risk": {
+        "level": "low",
+        "reasons": [
+          "No hazards found"
+        ]
+      },
+      "decision": "leave",
+      "decided_by": "locked",
+      "move": false,
+      "destination": null,
+      "order": null,
+      "handling": null,
+      "sim_hints": {},
+      "source_px": {
+        "point": [
+          1235,
+          140
+        ],
+        "box": [
+          1100,
+          60,
+          1362,
+          230
+        ]
+      }
+    },
+    {
+      "id": 17,
+      "body_name": "obj_17",
+      "name": "glass of water",
+      "category": "drink",
+      "shape": "cup_liquid",
+      "size_class": "small",
+      "size_m": [
+        0.028,
+        0.057,
+        0.1
+      ],
+      "rgba": [
+        0.839,
+        0.925,
+        0.969,
+        1
+      ],
+      "xy": [
+        -0.089,
+        -0.115
+      ],
+      "yaw": 0.0,
+      "footprint": [
+        [
+          -0.103,
+          -0.144
+        ],
+        [
+          -0.075,
+          -0.087
+        ]
+      ],
+      "attributes": {
+        "liquid": "full",
+        "fragile": true,
+        "sharp": false,
+        "hot": false,
+        "electronic": false,
+        "near_edge": false,
+        "tipped": false,
+        "stacked": false,
+        "lenses_down": false,
+        "folded": false,
+        "orientation": "upright, full to the brim"
+      },
+      "risk": {
+        "level": "high",
+        "reasons": [
+          "Full liquid: spill risk",
+          "Fragile: handle gently"
+        ]
+      },
+      "decision": "careful",
+      "decided_by": "user_override",
+      "move": true,
+      "destination": "tray",
+      "order": 9,
+      "handling": {
+        "approach": "side",
+        "yaw_deg": 0,
+        "speed": "slow",
+        "keep_upright": true,
+        "grip": "gentle",
+        "release_height_cm": 1,
+        "place": "set down slowly, keep upright"
+      },
+      "sim_hints": {
+        "liquid_fill": 1.0,
+        "liquid_balls": 20
+      },
+      "source_px": {
+        "point": [
+          330,
+          770
+        ],
+        "box": [
+          290,
+          720,
+          372,
+          822
+        ]
+      }
+    },
+    {
+      "id": 18,
+      "body_name": "obj_18",
+      "name": "black eyeglasses",
+      "category": "glasses",
+      "shape": "glasses",
+      "size_class": "small",
+      "size_m": [
+        0.05,
+        0.041,
+        0.04
+      ],
+      "rgba": [
+        0.125,
+        0.129,
+        0.141,
+        1
+      ],
+      "xy": [
+        0.032,
+        -0.165
+      ],
+      "yaw": 0.167,
+      "footprint": [
+        [
+          0.005,
+          -0.187
+        ],
+        [
+          0.059,
+          -0.146
+        ]
+      ],
+      "attributes": {
+        "liquid": "none",
+        "fragile": true,
+        "sharp": false,
+        "hot": false,
+        "electronic": false,
+        "near_edge": false,
+        "tipped": false,
+        "stacked": false,
+        "lenses_down": true,
+        "folded": false,
+        "orientation": "unfolded, lenses down, arms pointing up"
+      },
+      "risk": {
+        "level": "high",
+        "reasons": [
+          "Fragile and lenses down: easy to break"
+        ]
+      },
+      "decision": "careful",
+      "decided_by": "user_override",
+      "move": true,
+      "destination": "tray",
+      "order": 10,
+      "handling": {
+        "approach": "top",
+        "yaw_deg": 0,
+        "speed": "slow",
+        "keep_upright": true,
+        "grip": "gentle",
+        "release_height_cm": 1,
+        "place": "place lenses up"
+      },
+      "sim_hints": {
+        "lenses_down": true,
+        "folded": false
+      },
+      "source_px": {
+        "point": [
+          690,
+          860
+        ],
+        "box": [
+          610,
+          825,
+          772,
+          900
+        ]
+      }
+    }
+  ],
+  "steps": [
+    {
+      "order": 1,
+      "object_id": 1,
+      "body_name": "obj_1",
+      "pick": "blue Doritos bag",
+      "place": "bin",
+      "handling": {
+        "approach": "top",
+        "yaw_deg": 0,
+        "speed": "normal",
+        "keep_upright": false,
+        "grip": "normal",
+        "release_height_cm": 2,
+        "place": "drop it in the bin"
+      }
+    },
+    {
+      "order": 2,
+      "object_id": 2,
+      "body_name": "obj_2",
+      "pick": "yellow Fritos bag",
+      "place": "bin",
+      "handling": {
+        "approach": "top",
+        "yaw_deg": 0,
+        "speed": "normal",
+        "keep_upright": false,
+        "grip": "normal",
+        "release_height_cm": 2,
+        "place": "drop it in the bin"
+      }
+    },
+    {
+      "order": 3,
+      "object_id": 5,
+      "body_name": "obj_5",
+      "pick": "silver foil wrapper",
+      "place": "bin",
+      "handling": {
+        "approach": "top",
+        "yaw_deg": 0,
+        "speed": "normal",
+        "keep_upright": false,
+        "grip": "normal",
+        "release_height_cm": 2,
+        "place": "drop it in the bin"
+      }
+    },
+    {
+      "order": 4,
+      "object_id": 9,
+      "body_name": "obj_9",
+      "pick": "blue bottle cap",
+      "place": "tray",
+      "handling": {
+        "approach": "top",
+        "yaw_deg": 0,
+        "speed": "normal",
+        "keep_upright": false,
+        "grip": "normal",
+        "release_height_cm": 2,
+        "place": "put it next to the bottle"
+      }
+    },
+    {
+      "order": 5,
+      "object_id": 10,
+      "body_name": "obj_10",
+      "pick": "blue snack wrapper",
+      "place": "bin",
+      "handling": {
+        "approach": "top",
+        "yaw_deg": 0,
+        "speed": "normal",
+        "keep_upright": false,
+        "grip": "normal",
+        "release_height_cm": 2,
+        "place": "drop it in the bin"
+      }
+    },
+    {
+      "order": 6,
+      "object_id": 13,
+      "body_name": "obj_13",
+      "pick": "white chip bag",
+      "place": "bin",
+      "handling": {
+        "approach": "top",
+        "yaw_deg": 0,
+        "speed": "normal",
+        "keep_upright": false,
+        "grip": "normal",
+        "release_height_cm": 2,
+        "place": "drop it in the bin"
+      }
+    },
+    {
+      "order": 7,
+      "object_id": 14,
+      "body_name": "obj_14",
+      "pick": "orange Ruffles bag",
+      "place": "bin",
+      "handling": {
+        "approach": "top",
+        "yaw_deg": 0,
+        "speed": "normal",
+        "keep_upright": false,
+        "grip": "normal",
+        "release_height_cm": 2,
+        "place": "drop it in the bin"
+      }
+    },
+    {
+      "order": 8,
+      "object_id": 8,
+      "body_name": "obj_8",
+      "pick": "open water bottle",
+      "place": "tray",
+      "handling": {
+        "approach": "side",
+        "yaw_deg": 0,
+        "speed": "slow",
+        "keep_upright": true,
+        "grip": "gentle",
+        "release_height_cm": 1,
+        "place": "set down slowly, keep upright"
+      }
+    },
+    {
+      "order": 9,
+      "object_id": 17,
+      "body_name": "obj_17",
+      "pick": "glass of water",
+      "place": "tray",
+      "handling": {
+        "approach": "side",
+        "yaw_deg": 0,
+        "speed": "slow",
+        "keep_upright": true,
+        "grip": "gentle",
+        "release_height_cm": 1,
+        "place": "set down slowly, keep upright"
+      }
+    },
+    {
+      "order": 10,
+      "object_id": 18,
+      "body_name": "obj_18",
+      "pick": "black eyeglasses",
+      "place": "tray",
+      "handling": {
+        "approach": "top",
+        "yaw_deg": 0,
+        "speed": "slow",
+        "keep_upright": true,
+        "grip": "gentle",
+        "release_height_cm": 1,
+        "place": "place lenses up"
+      }
+    }
+  ],
+  "decisions": [
+    {
+      "object_id": 8,
+      "default": "skip",
+      "chosen": "careful",
+      "decided_by": "user_override",
+      "at": "2026-10-25T14:59:40Z"
+    },
+    {
+      "object_id": 17,
+      "default": "skip",
+      "chosen": "careful",
+      "decided_by": "user_override",
+      "at": "2026-10-25T14:59:40Z"
+    },
+    {
+      "object_id": 18,
+      "default": "skip",
+      "chosen": "careful",
+      "decided_by": "user_override",
+      "at": "2026-10-25T14:59:40Z"
+    }
+  ],
+  "handling_profiles": {
+    "careful": {
+      "approach": "top",
+      "yaw_deg": 0,
+      "speed": "slow",
+      "keep_upright": true,
+      "grip": "gentle",
+      "release_height_cm": 1
+    },
+    "normal": {
+      "approach": "top",
+      "yaw_deg": 0,
+      "speed": "normal",
+      "keep_upright": false,
+      "grip": "normal",
+      "release_height_cm": 2
+    },
+    "reckless": {
+      "approach": "top",
+      "yaw_deg": 0,
+      "speed": "fast",
+      "keep_upright": false,
+      "grip": "firm",
+      "release_height_cm": 5
+    }
+  }
+}

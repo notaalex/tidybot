@@ -3,21 +3,21 @@
 Keep this under ~20 lines. Every agent session: read this first, update it last.
 
 ## Done
-- Static scene `assets/desk.xml` (table, lights, overhead + front cameras, floating gripper parked out of view).
-- `tidybot/vision.py`: `pixel_to_world`, `world_to_pixel`, `draw_points`. Checked by `scripts/test_vision.py`:
-  markers land within 1 px; pixel→3D round trip max 0.3 cm.
-- `real2sim.table_homography` / `map_points` implemented; `brain.normalize_point` / `parse_json` implemented.
-- `scripts/gemma_hello.py`: first Gemma call; checks key + JSON mode, detects coordinate format (needs a key to run).
-- Conda env `tidybot` (`environment.yml`: Python 3.11, MuJoCo 3.3.4, same base as the onboarding `mujoco_cpu` env); `test_vision.py` passes in it.
-- `assets/droids/`: onboarding `DropCubeInBinEnv.xml` (Panda, wood table at z = 0.76, bin, cube) copied as-is; loads and renders. Not wired into `tidybot/` yet.
-- Everything else is stubbed with TODOs tagged by milestone.
+- End-to-end demo (branch `feat/e2e-demo`, contract `prompts/e2e-contract.md`): photo + voice -> Gemma risk review -> confirm -> sim spec -> Panda twin run with live view, step log, report, GIF.
+- Sample is the real photo `fixtures/photos/desk_screenshot.png`: 16 objects, uncapped bottle High (open liquid), phones High.
+- Rubric: electronic targets are High (skip by default, "Move it carefully" allowed); only hot targets are Never.
+- Mock run of the sample plan: 8/8 moved, 2 retries, about 80 s. Checks: test_vision, test_risk, test_web, test_sim, test_run.
 
 ## Next
-- Person B: put key in `.env`, run `scripts/gemma_hello.py`, set `COORD_FORMAT`, note the result here.
-- M1: `scene.random_objects` + `scene.build_model` (cup, bin, objects), `Sim.__init__` / `render` / `render_depth`.
+- Human tests: webcam, mic and voice mode, a portrait phone photo, phone over LAN, a full real-Gemma run.
+- Reckless handling spills 0/20 balls, so careful vs reckless shows no difference yet (spill tuning in `sim.py`).
+- Set-of-marks locate picks 6/8 right on the twin; misses are look-alike primitives (bottle vs glass, tiny cap). Make shapes more distinct.
+- Confirm live Gemma returns `open` for the bottle (the fixture value was hand-added).
+- Merge `droids-scene` and `feat/e2e-demo` into `main`.
 
 ## Gotchas
-- Overhead camera: image right = +x, image up = +y, origin top-left. Table spans x ±0.6, y ±0.4, top at z = 0.40.
-- Headless Linux needs `MUJOCO_GL=osmesa` (EGL failed). Mac: default works, but warns "ARB_clip_control unavailable ... depth accuracy will be limited"; RGB is fine, check precision when M1 adds `render_depth`.
-- Geoms don't accept a `specular` attribute (materials do).
-- Load `assets/droids/DropCubeInBinEnv.xml` by absolute path: a relative path doubles its included texture paths and fails.
+- Gemma 4 points: analyze uses `xy_1000` (`COORD_FORMAT`); locate on sim renders uses `yx_1000` (`LOCATE_COORD_FORMAT`) because Gemma swapped axes there. Always normalize with the real image size.
+- `gemma-4-31b-it` often returns 503; calls fall back to `GEMMA_MODEL`. Call `load_dotenv()` before importing `tidybot.brain`.
+- Sim frame: droids table top z = 0.76; the photo desk maps onto `scene.WORKSPACE` (the Panda's top-down reach). Import constants from `scene.py`.
+- Load droids XMLs by absolute path (relative paths double included texture paths). The Mac `ARB_clip_control` warning is harmless.
+- `uvicorn --reload` wipes in-memory sessions ("Session expired").

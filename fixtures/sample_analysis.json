@@ -1,0 +1,593 @@
+{
+  "desk_corners": [
+    [
+      0,
+      101
+    ],
+    [
+      1280,
+      87
+    ],
+    [
+      1280,
+      955
+    ],
+    [
+      0,
+      955
+    ]
+  ],
+  "desk_size_m": [
+    1.5,
+    0.8
+  ],
+  "objects": [
+    {
+      "id": 1,
+      "name": "black phone",
+      "category": "electronic",
+      "shape": "phone",
+      "size_class": "medium",
+      "color_hex": "#000000",
+      "point": [
+        283,
+        299
+      ],
+      "box": [
+        195,
+        241,
+        371,
+        356
+      ],
+      "target": true,
+      "destination": "tray",
+      "liquid": "none",
+      "flags": [
+        "electronic"
+      ],
+      "orientation": "lying flat",
+      "handling": {
+        "approach": "top",
+        "yaw_deg": 0,
+        "speed": "normal",
+        "keep_upright": true,
+        "grip": "normal",
+        "release_height_cm": 2,
+        "place": "on tray"
+      },
+      "reason": "Electronic device, handle carefully."
+    },
+    {
+      "id": 2,
+      "name": "Fritos bag",
+      "category": "trash",
+      "shape": "box",
+      "size_class": "medium",
+      "color_hex": "#ffcc00",
+      "point": [
+        379,
+        352
+      ],
+      "box": [
+        279,
+        278,
+        479,
+        431
+      ],
+      "target": true,
+      "destination": "bin",
+      "liquid": "none",
+      "flags": [],
+      "orientation": "lying flat",
+      "handling": {
+        "approach": "top",
+        "yaw_deg": 0,
+        "speed": "normal",
+        "keep_upright": false,
+        "grip": "normal",
+        "release_height_cm": 2,
+        "place": "drop into bin"
+      },
+      "reason": "Empty food packaging, trash."
+    },
+    {
+      "id": 3,
+      "name": "blue Doritos bag",
+      "category": "trash",
+      "shape": "box",
+      "size_class": "medium",
+      "color_hex": "#0000ff",
+      "point": [
+        613,
+        198
+      ],
+      "box": [
+        536,
+        145,
+        691,
+        254
+      ],
+      "target": true,
+      "destination": "bin",
+      "liquid": "none",
+      "flags": [],
+      "orientation": "lying flat",
+      "handling": {
+        "approach": "top",
+        "yaw_deg": 0,
+        "speed": "normal",
+        "keep_upright": false,
+        "grip": "normal",
+        "release_height_cm": 2,
+        "place": "drop into bin"
+      },
+      "reason": "Empty food packaging, trash."
+    },
+    {
+      "id": 4,
+      "name": "blue granola bar wrapper",
+      "category": "trash",
+      "shape": "paper",
+      "size_class": "small",
+      "color_hex": "#00aaff",
+      "point": [
+        138,
+        474
+      ],
+      "box": [
+        54,
+        440,
+        223,
+        507
+      ],
+      "target": true,
+      "destination": "bin",
+      "liquid": "none",
+      "flags": [],
+      "orientation": "lying flat",
+      "handling": {
+        "approach": "top",
+        "yaw_deg": 0,
+        "speed": "normal",
+        "keep_upright": false,
+        "grip": "gentle",
+        "release_height_cm": 1,
+        "place": "drop into bin"
+      },
+      "reason": "Small, light trash."
+    },
+    {
+      "id": 5,
+      "name": "silver foil scrap",
+      "category": "trash",
+      "shape": "paper",
+      "size_class": "small",
+      "color_hex": "#c0c0c0",
+      "point": [
+        180,
+        420
+      ],
+      "box": [
+        142,
+        395,
+        219,
+        445
+      ],
+      "target": true,
+      "destination": "bin",
+      "liquid": "none",
+      "flags": [],
+      "orientation": "crumpled",
+      "handling": {
+        "approach": "top",
+        "yaw_deg": 0,
+        "speed": "normal",
+        "keep_upright": false,
+        "grip": "gentle",
+        "release_height_cm": 1,
+        "place": "drop into bin"
+      },
+      "reason": "Small and light."
+    },
+    {
+      "id": 6,
+      "name": "water bottle",
+      "category": "drink",
+      "shape": "cup_liquid",
+      "size_class": "medium",
+      "color_hex": "#ffffff",
+      "point": [
+        541,
+        428
+      ],
+      "box": [
+        483,
+        311,
+        600,
+        541
+      ],
+      "target": true,
+      "destination": "tray",
+      "liquid": "partial",
+      "open": true,
+      "flags": [],
+      "orientation": "upright",
+      "handling": {
+        "approach": "side",
+        "yaw_deg": 0,
+        "speed": "slow",
+        "keep_upright": true,
+        "grip": "normal",
+        "release_height_cm": 2,
+        "place": "on tray"
+      },
+      "reason": "Liquid, keep upright to avoid spills."
+    },
+    {
+      "id": 7,
+      "name": "blue foil scrap",
+      "category": "trash",
+      "shape": "paper",
+      "size_class": "small",
+      "color_hex": "#00aaff",
+      "point": [
+        769,
+        296
+      ],
+      "box": [
+        724,
+        260,
+        814,
+        332
+      ],
+      "target": true,
+      "destination": "bin",
+      "liquid": "none",
+      "flags": [],
+      "orientation": "crumpled",
+      "handling": {
+        "approach": "top",
+        "yaw_deg": 0,
+        "speed": "normal",
+        "keep_upright": false,
+        "grip": "gentle",
+        "release_height_cm": 1,
+        "place": "drop into bin"
+      },
+      "reason": "Small trash scrap."
+    },
+    {
+      "id": 8,
+      "name": "black phone in case",
+      "category": "electronic",
+      "shape": "phone",
+      "size_class": "medium",
+      "color_hex": "#000000",
+      "point": [
+        762,
+        462
+      ],
+      "box": [
+        708,
+        382,
+        813,
+        541
+      ],
+      "target": true,
+      "destination": "tray",
+      "liquid": "none",
+      "flags": [
+        "electronic"
+      ],
+      "orientation": "lying flat",
+      "handling": {
+        "approach": "top",
+        "yaw_deg": 0,
+        "speed": "normal",
+        "keep_upright": true,
+        "grip": "normal",
+        "release_height_cm": 2,
+        "place": "on tray"
+      },
+      "reason": "Electronic device, handle carefully."
+    },
+    {
+      "id": 9,
+      "name": "phone in clear case",
+      "category": "electronic",
+      "shape": "phone",
+      "size_class": "medium",
+      "color_hex": "#ffffff",
+      "point": [
+        929,
+        332
+      ],
+      "box": [
+        872,
+        265,
+        989,
+        404
+      ],
+      "target": true,
+      "destination": "tray",
+      "liquid": "none",
+      "flags": [
+        "electronic"
+      ],
+      "orientation": "lying flat",
+      "handling": {
+        "approach": "top",
+        "yaw_deg": 0,
+        "speed": "normal",
+        "keep_upright": true,
+        "grip": "gentle",
+        "release_height_cm": 2,
+        "place": "on tray"
+      },
+      "reason": "Electronic device, handle carefully."
+    },
+    {
+      "id": 10,
+      "name": "Ruffles bag",
+      "category": "trash",
+      "shape": "box",
+      "size_class": "medium",
+      "color_hex": "#ff4500",
+      "point": [
+        1014,
+        581
+      ],
+      "box": [
+        910,
+        475,
+        1112,
+        688
+      ],
+      "target": true,
+      "destination": "bin",
+      "liquid": "none",
+      "flags": [],
+      "orientation": "lying flat",
+      "handling": {
+        "approach": "top",
+        "yaw_deg": 0,
+        "speed": "normal",
+        "keep_upright": false,
+        "grip": "normal",
+        "release_height_cm": 2,
+        "place": "drop into bin"
+      },
+      "reason": "Empty food packaging, trash."
+    },
+    {
+      "id": 11,
+      "name": "silver snack bag",
+      "category": "trash",
+      "shape": "box",
+      "size_class": "medium",
+      "color_hex": "#ffffff",
+      "point": [
+        1162,
+        378
+      ],
+      "box": [
+        1074,
+        309,
+        1249,
+        449
+      ],
+      "target": true,
+      "destination": "bin",
+      "liquid": "none",
+      "flags": [],
+      "orientation": "lying flat",
+      "handling": {
+        "approach": "top",
+        "yaw_deg": 0,
+        "speed": "normal",
+        "keep_upright": false,
+        "grip": "normal",
+        "release_height_cm": 2,
+        "place": "drop into bin"
+      },
+      "reason": "Empty food packaging, trash."
+    },
+    {
+      "id": 12,
+      "name": "SpaceX sticker",
+      "category": "other",
+      "shape": "paper",
+      "size_class": "small",
+      "color_hex": "#ffffff",
+      "point": [
+        819,
+        595
+      ],
+      "box": [
+        751,
+        544,
+        888,
+        646
+      ],
+      "target": false,
+      "destination": null,
+      "liquid": "none",
+      "flags": [],
+      "orientation": "lying flat",
+      "handling": {
+        "approach": "top",
+        "yaw_deg": 0,
+        "speed": "slow",
+        "keep_upright": false,
+        "grip": "gentle",
+        "release_height_cm": 0,
+        "place": "do not move"
+      },
+      "reason": "Instruction says to leave stickers."
+    },
+    {
+      "id": 13,
+      "name": "white X sticker",
+      "category": "other",
+      "shape": "paper",
+      "size_class": "small",
+      "color_hex": "#ffffff",
+      "point": [
+        237,
+        510
+      ],
+      "box": [
+        192,
+        467,
+        283,
+        551
+      ],
+      "target": false,
+      "destination": null,
+      "liquid": "none",
+      "flags": [],
+      "orientation": "lying flat",
+      "handling": {
+        "approach": "top",
+        "yaw_deg": 0,
+        "speed": "slow",
+        "keep_upright": false,
+        "grip": "gentle",
+        "release_height_cm": 0,
+        "place": "do not move"
+      },
+      "reason": "Instruction says to leave stickers."
+    },
+    {
+      "id": 14,
+      "name": "blue bottle cap",
+      "category": "trash",
+      "shape": "box",
+      "size_class": "small",
+      "color_hex": "#00aaff",
+      "point": [
+        430,
+        682
+      ],
+      "box": [
+        407,
+        658,
+        453,
+        707
+      ],
+      "target": true,
+      "destination": "bin",
+      "liquid": "none",
+      "flags": [],
+      "orientation": "upright",
+      "handling": {
+        "approach": "top",
+        "yaw_deg": 0,
+        "speed": "normal",
+        "keep_upright": true,
+        "grip": "gentle",
+        "release_height_cm": 1,
+        "place": "drop into bin"
+      },
+      "reason": "Small trash item."
+    },
+    {
+      "id": 15,
+      "name": "silver laptop",
+      "category": "electronic",
+      "shape": "box",
+      "size_class": "large",
+      "color_hex": "#c0c0c0",
+      "point": [
+        1157,
+        107
+      ],
+      "box": [
+        1033,
+        0,
+        1280,
+        216
+      ],
+      "target": false,
+      "destination": null,
+      "liquid": "none",
+      "flags": [
+        "electronic"
+      ],
+      "orientation": "upright",
+      "handling": {
+        "approach": "top",
+        "yaw_deg": 0,
+        "speed": "normal",
+        "keep_upright": true,
+        "grip": "normal",
+        "release_height_cm": 2,
+        "place": "do not move"
+      },
+      "reason": "Instruction says to leave laptop."
+    },
+    {
+      "id": 16,
+      "name": "white X sticker 2",
+      "category": "other",
+      "shape": "paper",
+      "size_class": "small",
+      "color_hex": "#ffffff",
+      "point": [
+        277,
+        547
+      ],
+      "box": [
+        240,
+        501,
+        311,
+        589
+      ],
+      "target": false,
+      "destination": null,
+      "liquid": "none",
+      "flags": [],
+      "orientation": "lying flat",
+      "handling": {
+        "approach": "top",
+        "yaw_deg": 0,
+        "speed": "slow",
+        "keep_upright": false,
+        "grip": "gentle",
+        "release_height_cm": 0,
+        "place": "do not move"
+      },
+      "reason": "Instruction says to leave stickers."
+    }
+  ],
+  "desk_corners_source": "desk call",
+  "objects_reply_desk_corners": [
+    [
+      0,
+      87
+    ],
+    [
+      1280,
+      87
+    ],
+    [
+      1280,
+      955
+    ],
+    [
+      0,
+      955
+    ]
+  ],
+  "instruction": "Tidy my desk: trash in the bin, the water bottle and my phones on the tray. Leave the laptop and the stickers.",
+  "model": "gemma-4-26b-a4b-it",
+  "coord_format": "xy_pixels",
+  "notes": [
+    "Raw analyze_scene reply from gemma-4-26b-a4b-it on fixtures/sample_desk.jpg (1280x955, from fixtures/photos/desk_screenshot.png), requested as xy_1000 and converted to xy_pixels for this image; desk_corners come from the parallel desk call.",
+    "Gemma time: 44.3 s for 15 objects (2026-10-25).",
+    "Object 6 (water bottle): removed flag near_edge; the bottle stands in the middle of the desk.",
+    "Object 9: renamed 'clear phone case' to 'phone in clear case'; it is a phone (camera lenses visible), not an empty case.",
+    "Object 13 covered two overlapping X stickers with one box; split into 13 and 16 with hand-measured points and boxes.",
+    "Object 6 (water bottle): added open: true. The open-liquid field was added to ANALYZE_PROMPT after this reply was recorded; the bottle's blue cap lies separately on the desk (object 14)."
+  ]
+}

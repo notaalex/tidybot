@@ -1,22 +1,23 @@
 """Real photo -> object list for scene.build_model (milestone M7).
 
-The user clicks the 4 desk corners in the photo (order: top-left, top-right, bottom-right,
-bottom-left, as seen in the photo). A homography maps any photo pixel onto the sim table.
+The 4 desk corners in the photo (from Gemma, or the image frame as a fallback; order: top-left,
+top-right, bottom-right, bottom-left, as seen in the photo) define a homography that maps any
+photo pixel onto the robot's reachable workspace on the sim table (scene.WORKSPACE).
 """
 import cv2
 import numpy as np
 
-TABLE_HALF = (0.6, 0.4)  # sim table half-extents in x, y (meters); matches assets/desk.xml
+from .scene import WORKSPACE
 
 
-def table_homography(corners_px, half=TABLE_HALF):
-    """3x3 matrix mapping photo pixels -> sim table (x, y) in meters.
+def table_homography(corners_px, rect=WORKSPACE):
+    """3x3 matrix mapping photo pixels -> sim table (x, y) in meters, inside `rect`.
 
-    Photo top-left corner -> table (-x, +y), matching the overhead camera (image up = +y).
+    Photo top-left corner -> (x_min, y_max), matching the overhead camera (image up = +y).
     """
-    hx, hy = half
+    (x0, x1), (y0, y1) = rect["x"], rect["y"]
     src = np.asarray(corners_px, dtype=np.float32)
-    dst = np.array([[-hx, hy], [hx, hy], [hx, -hy], [-hx, -hy]], dtype=np.float32)
+    dst = np.array([[x0, y1], [x1, y1], [x1, y0], [x0, y0]], dtype=np.float32)
     return cv2.getPerspectiveTransform(src, dst)
 
 
