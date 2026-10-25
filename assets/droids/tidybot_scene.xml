@@ -1,0 +1,47 @@
+<mujoco model="tidybot scene">
+  <!-- TidyBot digital-twin base scene: the Triton Droids onboarding look (floor, wood table, Panda),
+       without the onboarding bin and cube. tidybot/scene.py adds the containers and the desk objects
+       from a sim spec with mujoco.MjSpec. Load this file by absolute path. -->
+  <compiler angle="radian" autolimits="true" meshdir="panda/mjcf"/>
+
+  <!-- Same solver family as the onboarding scene, with more iterations so piles of liquid balls
+       and flat objects in the bin settle cleanly. -->
+  <option timestep="0.001" iterations="30" ls_iterations="10" solver="Newton" tolerance="1e-8">
+    <flag eulerdamp="disable"/>
+  </option>
+
+  <size memory="64M"/>
+
+  <visual>
+    <global offwidth="1280" offheight="960"/>
+    <quality shadowsize="4096"/>
+  </visual>
+
+  <include file="simpleTable/simpleTable_asset.xml"/>
+  <include file="panda/mjcf/panda_asset.xml"/>
+  <include file="scene.xml"/>
+
+  <!-- After scene.xml so it wins: a dimmer headlight. The overhead camera looks straight down along
+       the headlight and the sun light, which washed dark and saturated objects out. -->
+  <visual>
+    <headlight diffuse="0.32 0.32 0.32" ambient="0.22 0.22 0.22" specular="0 0 0"/>
+  </visual>
+
+  <worldbody>
+    <!-- Live view: the onboarding camera, unchanged. -->
+    <camera name="fixed" pos="2.2 -1.6 2.6" mode="targetbody" target="panda_arm" fovy="30"/>
+
+    <!-- Closer live view (same corner as `fixed`): the arm, WORKSPACE and all three containers fill the frame. -->
+    <camera name="live" pos="0.95 -0.95 1.85" xyaxes="0.664 0.748 0.000 -0.408 0.362 0.838" fovy="42"/>
+
+    <!-- Straight down at the table. Image right = +x, image up = +y. Sees scene.WORKSPACE and the
+         cup, bin and tray beside the arm (the image spans y = -0.55 .. 0.55 at table height). -->
+    <camera name="overhead" pos="-0.02 0 2.36" xyaxes="1 0 0 0 1 0" fovy="37.9"/>
+
+    <include file="simpleTable/simpleWoodTable_body.xml"/>
+
+    <body name="panda_arm" pos="-0.5 0 0.76">
+      <include file="panda/mjcf/panda_body.xml"/>
+    </body>
+  </worldbody>
+</mujoco>

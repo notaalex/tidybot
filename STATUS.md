@@ -3,18 +3,17 @@
 Keep this under ~20 lines. Every agent session: read this first, update it last.
 
 ## Done
-- Static scene `assets/desk.xml` (table, lights, overhead + front cameras, floating gripper parked out of view).
-- `tidybot/vision.py`: `pixel_to_world`, `world_to_pixel`, `draw_points`. Checked by `scripts/test_vision.py`:
-  markers land within 1 px; pixel→3D round trip max 0.3 cm.
-- `real2sim.table_homography` / `map_points` implemented; `brain.normalize_point` / `parse_json` implemented.
-- `scripts/gemma_hello.py`: first Gemma call; checks key + JSON mode, detects coordinate format (needs a key to run).
-- Everything else is stubbed with TODOs tagged by milestone.
+- End-to-end demo (contract `prompts/e2e-contract.md`, sections 1-9): photo + voice -> Gemma risk review -> confirm -> sim spec -> Panda twin run with live view, step log, report, GIF.
+- Round 2: free-form destinations (next to / left of / ... / desk areas and corners), stacking only after "Stack it?" confirmation, edge margin, presets (Clean up, Arrange by category, Move to one side) by button or voice, sample desk keeps the user's instruction, photo-textured objects + inpainted desk mat (ported from `b/photo-to-twin` by Justin Yoo).
+- Rubric: open liquid and electronics are High (overridable); only hot targets are Never.
+- Checks pass: test_vision, test_risk, test_web, test_sim, test_run.
 
 ## Next
-- Person B: put key in `.env`, run `scripts/gemma_hello.py`, set `COORD_FORMAT`, note the result here.
-- M1: `scene.random_objects` + `scene.build_model` (cup, bin, objects), `Sim.__init__` / `render` / `render_depth`.
+- **Real-size twin (decided):** Justin's scene exactly (desk.xml table, real-scale objects, desk mat) with the Panda on a linear rail along the table so it reaches the whole desk. Fixes the cramped, thin objects and "next to" failing on the full sample desk.
+- Presets: "Arrange by category" falls back to the tray (Gemma makes reference loops); "Move to one side" lands outside a crowded corner.
+- Human tests: webcam, mic and voice mode, phone over LAN. Reckless spills 0/20 (no tuning yet).
 
 ## Gotchas
-- Overhead camera: image right = +x, image up = +y, origin top-left. Table spans x ±0.6, y ±0.4, top at z = 0.40.
-- Headless Linux needs `MUJOCO_GL=osmesa` (EGL failed). Mac: default works.
-- Geoms don't accept a `specular` attribute (materials do).
+- Gemma 4 points: analyze uses `xy_1000` (`COORD_FORMAT`); locate on sim renders uses `yx_1000` (`LOCATE_COORD_FORMAT`). Always normalize with the real image size.
+- `gemma-4-31b-it` often returns 503; calls fall back to `GEMMA_MODEL`. Analysis takes ~30-50 s (Gemma outputs ~45 tokens/s). Call `load_dotenv()` before importing `tidybot.brain`.
+- Load droids XMLs by absolute path. The Mac `ARB_clip_control` warning is harmless. `uvicorn --reload` wipes in-memory sessions.

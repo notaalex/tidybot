@@ -1,0 +1,14 @@
+# Conda environment for TidyBot-Gemma.
+# Same base as the Triton Droids onboarding env (mujoco_cpu): conda-forge, Python 3.11, MuJoCo 3.3.4.
+# Packages live in requirements.txt; this file only pins the interpreter and MuJoCo.
+#   Create:  conda env create -f environment.yml && conda activate tidybot
+#   Update:  conda env update -f environment.yml   (added packages; to drop removed ones, recreate the env)
+name: tidybot
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pip
+  - pip:
+      - mujoco==3.3.4
+      - -r requirements.txt
